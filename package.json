@@ -1,0 +1,18 @@
+{
+  "name": "bank-fraud-drill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "銀行臨櫃防詐演練（臺大 × 華南金融科技黑客松）— 虛構訓練情境",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node test/acceptance.js && node test/bedrock.js && node test/reply-generation.js && node test/new-cases.js && node --test test/learning.test.js",
+    "review:handoff": "node scripts/review-handoff.js",
+    "validate:bedrock": "node --env-file-if-exists=.env scripts/bedrock-check.js"
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.700.0"
+  }
+}

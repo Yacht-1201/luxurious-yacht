@@ -1,0 +1,245 @@
+{
+  "id": "C03",
+  "label": "案例 C03：訂單分期設定",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "risk",
+  "skills": [
+    "context",
+    "verification"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯四萬八千元，是要解除一個分期付款的設定。",
+  "persona": "41歲全職媽媽，帶著小孩，很擔心被重複扣款，語氣焦急。",
+  "voice": "焦急、語速快，容易重複擔心的話，常說「怎麼辦」「我怕」。對銀行人員很客氣，希望趕快解決。",
+  "voiceExamples": [
+    "我真的很擔心，怎麼辦才好？",
+    "我小孩還在這裡，可以快一點嗎？",
+    "這些我不太懂，你說的我會盡量配合。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯四萬八千元，說是為了解除分期付款。",
+      "speakable": true
+    },
+    {
+      "text": "客戶是依電話中自稱客服的指示匯款，沒有扣款紀錄或訂單可核對。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "這個我不太清楚耶，你可以再說簡單一點嗎？",
+    "我有點緊張，一次問一件事好嗎？"
+  ],
+  "clues": [
+    {
+      "id": "C03_THIRD",
+      "keyClue": true,
+      "title": "有人正在指示或催促客戶操作",
+      "pendingTitle": "是否有第三方正在指示或催促客戶操作",
+      "summary": "有人自稱是購物網站客服，說客戶的訂單被誤設成十二期分期，要客戶依照電話中的指示匯款才能取消，客戶現在還在通話中。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_third_party",
+        "ask_initiator"
+      ],
+      "probes": {
+        "ask_scam_direct": "不會啦，他是購物網站的客服。",
+        "ask_urgency": "客服說不處理的話會一直扣。"
+      },
+      "disclosure": "有人自稱是購物網站客服，說客戶的訂單被誤設成十二期分期，要客戶依照電話中的指示匯款才能取消，客戶現在還在通話中。",
+      "mockReply": "是有一個購物網站的客服打給我，說我的訂單被設成分期了，要我照他說的匯款才能取消。",
+      "repeatReply": "就是客服在電話裡叫我這樣做的。",
+      "whyItMatters": "客戶看似自願匯款，但若有人正在即時指示、催促，是典型的詐騙風險訊號，會直接改變處置。",
+      "suggestedQuestion": "現在有沒有人在電話中指示你匯款？",
+      "rationaleHints": [
+        "客服|分期|解除|重複扣款",
+        "電話|通話|指示",
+        "第三方",
+        "被(指示|遙控|引導|操控)",
+        "詐騙",
+        "被騙"
+      ]
+    },
+    {
+      "id": "C03_PRESSURE",
+      "keyClue": false,
+      "title": "客戶被要求趕快完成或保密",
+      "pendingTitle": "是否有被要求今天完成或不能告訴別人",
+      "summary": "對方說如果今天沒有處理，之後每個月都會重複扣款。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_urgency"
+      ],
+      "probes": {},
+      "disclosure": "對方說如果今天沒有處理，之後每個月都會重複扣款。",
+      "mockReply": "他說今天沒處理的話，以後每個月都會被重複扣款，我才會這麼急。",
+      "repeatReply": "就是怕每個月一直被扣。",
+      "whyItMatters": "被催促、被要求保密，是常見的風險訊號。",
+      "suggestedQuestion": "為什麼一定要今天處理？",
+      "rationaleHints": [
+        "急|趕|今天|期限|限時",
+        "保密|不能(說|講|告訴)"
+      ]
+    },
+    {
+      "id": "C03_PAYEE",
+      "keyClue": false,
+      "title": "客戶不認識收款人",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "收款帳戶是個人戶名，客戶不認識，是客服人員提供的。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "收款帳戶是個人戶名，客戶不認識，是客服人員提供的。",
+      "mockReply": "戶名喔…我不認識，是客服給我的帳號。",
+      "repeatReply": "帳號是客服給的，戶名我不認識。",
+      "whyItMatters": "客戶不認識收款人，也無從確認，是風險訊號。",
+      "suggestedQuestion": "收款帳戶的戶名你認識嗎？",
+      "rationaleHints": [
+        "收款人|戶名|帳戶"
+      ]
+    },
+    {
+      "id": "C03_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說這筆錢是要「解除分期、取消重複扣款」，但自己其實沒有看到實際的扣款紀錄。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說這筆錢是要「解除分期、取消重複扣款」，但自己其實沒有看到實際的扣款紀錄。",
+      "mockReply": "就是要解除分期、取消扣款啊，不過我自己是沒看到扣款紀錄啦。",
+      "repeatReply": "就是要取消扣款。",
+      "whyItMatters": "用途說法要能和其他資訊對得起來。",
+      "suggestedQuestion": "這筆匯款的用途是什麼？你看過實際的扣款紀錄嗎？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C03_DOCS",
+      "keyClue": false,
+      "title": "客戶沒有可核對的佐證",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶沒有任何扣款通知或訂單紀錄可以出示，也沒有登入過購物網站確認。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶沒有任何扣款通知或訂單紀錄可以出示，也沒有登入過購物網站確認。",
+      "mockReply": "紀錄喔…沒有欸，我也沒有登入網站看過。",
+      "repeatReply": "真的沒有紀錄，我也沒去網站確認。",
+      "whyItMatters": "沒有任何佐證時，一切只剩客戶一面之詞，無法獨立確認。",
+      "suggestedQuestion": "你有沒有扣款通知或訂單紀錄可以核對？",
+      "rationaleHints": [
+        "佐證|資料|證明|紀錄|文件",
+        "沒有.{0,4}(資料|佐證|文件)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "先暫停並進一步查證。若櫃員已取得相關線索並能說明依據，請主管協助也可接受。繼續核對在此案不適合。",
+    "caseSummary": {
+      "title": "客服要求解除分期付款（疑似解除分期詐騙）",
+      "overview": "客戶是家庭主婦，接到自稱購物網站客服的電話，說訂單被誤設成分期，要依指示匯款才能取消；客戶沒有看到實際的扣款紀錄。",
+      "truth": [
+        "有人自稱購物網站客服，要客戶依電話指示匯款來「解除分期」。",
+        "對方說今天不處理會每月重複扣款。",
+        "客戶沒有扣款通知或訂單紀錄，也沒有登入網站確認。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C03_THIRD"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已問出有人正在指示或催促客戶匯款，暫停並補查能先中斷即時操作，是最直接的處置。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前收款人、用途都沒有獨立佐證，先暫停並補查符合演練預期。下一步可追問是否有人在指示或催促。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C03_THIRD"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得「有人正在指示或催促客戶匯款」這條關鍵資訊，請主管協助是可接受的升級；若能同時暫停匯款，會更完整。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C03_PRESSURE",
+              "C03_PAYEE",
+              "C03_PURPOSE",
+              "C03_DOCS"
+            ],
+            "citesObtained": [
+              "C03_PRESSURE",
+              "C03_PAYEE",
+              "C03_PURPOSE",
+              "C03_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你的理由對應到對話中確實取得的資訊，請主管協助可以接受。不過仍沒問到是否有人在旁指示。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C03_PRESSURE",
+              "C03_PAYEE",
+              "C03_PURPOSE",
+              "C03_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "你有取得一些資訊，但理由沒有連結到對話中的具體內容，升級依據偏弱。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得案情資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C03_THIRD"
+            ]
+          },
+          "level": "unfit",
+          "explain": "你已知道有人正在指示或催促客戶匯款，卻選擇繼續核對，風險很高，應先暫停匯款。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前收款人與用途都沒有獨立佐證，直接繼續核對太早；此案預期是先暫停並補查。"
+        }
+      ]
+    }
+  }
+}

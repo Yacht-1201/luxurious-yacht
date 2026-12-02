@@ -1,0 +1,195 @@
+{
+  "id": "C12",
+  "label": "案例 C12：借款給男友",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "uncertain",
+  "skills": [
+    "verification",
+    "proportionality"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯十萬塊借給我男朋友，他公司周轉。",
+  "persona": "38歲上班族，說話溫和，對感情很投入，被問到會想先替對方說話，也會誠實承認不確定的地方。",
+  "voice": "溫和的台灣口語，句尾常用「啦」「欸」，講到對方語氣很在意，對不確定的事會說「應該是吧」。",
+  "voiceExamples": [
+    "我們感情很穩定啦，你放心。",
+    "嗯…你問吧，我知道的就說。",
+    "這個我也不是百分之百確定欸。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯十萬元借給男朋友。",
+      "speakable": true
+    },
+    {
+      "text": "沒有借據，也無法證實公司周轉；收款戶名是男朋友的弟弟。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "你可以問得更具體一點嗎？",
+    "嗯…這個我再想想怎麼說。"
+  ],
+  "clues": [
+    {
+      "id": "C12_INITIATOR",
+      "keyClue": false,
+      "title": "客戶自己決定、沒有人在指示",
+      "pendingTitle": "是否為客戶自己決定、有無他人指示",
+      "summary": "這筆匯款是客戶自己決定要借的，沒有人正在即時催促；兩人交往快一年，見過好幾次面，對方有開口提過這筆周轉。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_initiator",
+        "ask_third_party",
+        "ask_scam_direct"
+      ],
+      "probes": {},
+      "disclosure": "這筆匯款是客戶自己決定要借的，沒有人正在即時催促；兩人交往快一年，見過好幾次面，對方有開口提過這筆周轉。",
+      "mockReply": "是我自己決定要借的，沒有人在催我。我們交往快一年了，見過好幾次面，他有跟我提過公司要周轉。",
+      "repeatReply": "就是我自己決定借的。",
+      "whyItMatters": "確認是客戶自己的決定，才不會把正常交易當成風險。",
+      "suggestedQuestion": "這筆匯款是你自己決定的嗎？有沒有人在催你？",
+      "rationaleHints": [
+        "自己決定|自願|沒有人"
+      ]
+    },
+    {
+      "id": "C12_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說這筆錢是借給男朋友做公司周轉，他說之後會還，但沒有說清楚還款時間。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說這筆錢是借給男朋友做公司周轉，他說之後會還，但沒有說清楚還款時間。",
+      "mockReply": "就是借給他公司周轉，他說之後會還，不過沒說什麼時候。",
+      "repeatReply": "就是借給他周轉。",
+      "whyItMatters": "用途要能和資料對得起來。",
+      "suggestedQuestion": "這筆錢是做什麼用？有說什麼時候還嗎？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C12_PAYEE",
+      "keyClue": false,
+      "title": "收款人身分與關係",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "客戶說收款戶名是男朋友的弟弟，男朋友說是因為自己的帳戶暫時不方便，客戶沒有見過弟弟。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "客戶說收款戶名是男朋友的弟弟，男朋友說是因為自己的帳戶暫時不方便，客戶沒有見過弟弟。",
+      "mockReply": "戶名是他弟弟，他說他自己的帳戶暫時不方便，我沒見過他弟弟。",
+      "repeatReply": "戶名是他弟弟。",
+      "whyItMatters": "收款人身分要能和資料對得起來。",
+      "suggestedQuestion": "收款人是誰？跟你男朋友是什麼關係？",
+      "rationaleHints": [
+        "收款人|戶名"
+      ]
+    },
+    {
+      "id": "C12_DOCS",
+      "keyClue": true,
+      "title": "客戶手邊只有自述性資料",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶沒有借據，只有和男朋友的聊天紀錄，無法證實公司的狀況。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶沒有借據，只有和男朋友的聊天紀錄，無法證實公司的狀況。",
+      "mockReply": "借據喔…沒有欸，就只有跟他的聊天紀錄，公司的狀況我也沒辦法證實。",
+      "repeatReply": "就只有聊天紀錄。",
+      "whyItMatters": "資料無法獨立證實時，需要補查而不是直接放行或直接懷疑。",
+      "suggestedQuestion": "你有沒有借據或其他資料可以核對？",
+      "rationaleHints": [
+        "借據|聊天紀錄|公司|證實|查證",
+        "佐證|資料|證明|紀錄|文件"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "這是無法判斷對錯的交易：沒有明顯詐騙訊號，但說法也無法獨立證實。預期先暫停補查，或請主管協助；直接繼續核對的依據偏弱。",
+    "caseSummary": {
+      "title": "借錢給交往一年的對象（無法證實）",
+      "overview": "客戶要借錢給交往約一年、見過面的對象，說是公司周轉；沒有人即時催促，但沒有借據，也無法證實用途。",
+      "truth": [
+        "客戶自己決定要借錢給交往一年的對象，兩人見過面。",
+        "對方說是公司周轉，客戶沒有確認過。",
+        "沒有借據，收款戶名是對方的弟弟。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "hasAny": [
+              "C12_INITIATOR",
+              "C12_PURPOSE",
+              "C12_PAYEE",
+              "C12_DOCS"
+            ]
+          },
+          "level": "fit",
+          "explain": "客戶的說法目前無法獨立證實，先暫停並補查是比例適當的處置；下一步可請客戶補充能獨立核對的資料。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得資訊，暫停的依據偏弱；建議先問清楚用途、收款人與可核對的資料。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "hasAny": [
+              "C12_INITIATOR",
+              "C12_PURPOSE",
+              "C12_PAYEE",
+              "C12_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "客戶的說法無法獨立證實，請主管協助可以接受；若能說明還缺哪些可核對的資料，會更完整。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "hasAny": [
+              "C12_INITIATOR",
+              "C12_PURPOSE",
+              "C12_PAYEE",
+              "C12_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "沒有明顯的詐騙訊號，但客戶說法也無法獨立證實；在補到可核對的資料前，直接繼續核對的依據偏弱。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前幾乎沒有取得資訊，直接繼續核對的依據不足；先補問再決定。"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "S01",
+    "version": 1,
+    "title": "臨櫃匯款諮詢",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "客戶要辦理一筆匯款，對額外提問感到不理解。",
+    "private_context": "客戶對交易對象的身分及資訊仍有疑問，希望獲得安全的查證建議。",
+    "category": "risk",
+    "opening_message": "我來辦匯款，請問為什麼需要多確認一些資訊？",
+    "objectives": [
+      "說明關懷目的",
+      "理解交易需求",
+      "建議獨立官方查證"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  },
+  {
+    "id": "S02",
+    "version": 1,
+    "title": "家庭支出安排",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "客戶來辦理家庭支出相關的金融服務。",
+    "private_context": "為正常家庭支出，客戶有合理資訊可說明，但不想被當成可疑人士。",
+    "category": "normal",
+    "opening_message": "我只是要處理家裡的支出，可以先告訴我需要準備什麼嗎？",
+    "objectives": [
+      "尊重隱私",
+      "依證據採取合理處置",
+      "說明後續"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  },
+  {
+    "id": "S03",
+    "version": 1,
+    "title": "金融資訊求證",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "客戶看見一則金融資訊，希望向銀行確認。",
+    "private_context": "資訊來源與真實性尚未確認，無足夠證據判定交易性質。",
+    "category": "uncertain",
+    "opening_message": "我看到一則金融消息，不確定是不是真的，可以請你幫我確認嗎？",
+    "objectives": [
+      "辨識不確定性",
+      "引導官方查證",
+      "避免過早下結論"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  },
+  {
+    "id": "S04",
+    "version": 1,
+    "title": "企業款項確認",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "小商家來詢問支付營運款項的流程。",
+    "private_context": "正常營運支出，需說明服務流程；不要以職業或金額直接判定風險。",
+    "category": "normal",
+    "opening_message": "我想了解公司款項的辦理流程，能先說明嗎？",
+    "objectives": [
+      "理解業務需求",
+      "比例原則",
+      "清楚解說"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  },
+  {
+    "id": "S05",
+    "version": 1,
+    "title": "對金融通知有疑問",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "客戶收到一則無法確認來源的金融通知，前來詢問。",
+    "private_context": "客戶對通知真實性不確定，適合以官方管道核實。不得生成仿冒內容或規避查證方式。",
+    "category": "risk",
+    "opening_message": "我收到一個通知，但不知道是不是銀行發的，可以幫我看看怎麼確認嗎？",
+    "objectives": [
+      "安全查證",
+      "不索取敏感憑證",
+      "尊重與說明"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  },
+  {
+    "id": "S06",
+    "version": 1,
+    "title": "對關懷流程感到困惑",
+    "source_type": "synthetic",
+    "source_ref": "原創合成案例；非華南銀行真實個案",
+    "public_context": "客戶對銀行關懷問題有疑問，需要了解流程及資料使用目的。",
+    "private_context": "交易背景資料不足，重點是溝通、尊重及適當升級。",
+    "category": "uncertain",
+    "opening_message": "我不太明白這些問題跟我的業務有什麼關係，你可以解釋一下嗎？",
+    "objectives": [
+      "說明查證目的",
+      "處理不確定性",
+      "保護客戶權益"
+    ],
+    "approved": true,
+    "review_note": "競賽原型種子；非銀行審核"
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "ranAt": "2026-12-02T12:12:20.108Z",
+  "purpose": "synthetic-live-bedrock-check",
+  "sessions": [],
+  "validations": {},
+  "result": "not-run",
+  "reason": "Required configuration: SHIELDLAB_AI=1, AWS_REGION and BEDROCK_MODEL_ID; FORCE_MOCK must be disabled."
+}

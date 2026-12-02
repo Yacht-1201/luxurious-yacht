@@ -1,0 +1,58 @@
+[
+  {
+    "id": "source",
+    "icon": "🔎",
+    "title": "問到源頭",
+    "desc": "你問了是誰提議這筆匯款，或有沒有人正在指示客戶操作。",
+    "when": { "askedAny": ["ask_initiator", "ask_third_party"] }
+  },
+  {
+    "id": "proof",
+    "icon": "📎",
+    "title": "要求佐證",
+    "desc": "你向客戶要了可以拿來核對的資料。",
+    "when": { "askedAny": ["ask_docs"] }
+  },
+  {
+    "id": "who_what",
+    "icon": "🧭",
+    "title": "問清對象與用途",
+    "desc": "你同時問了收款對象和匯款用途。",
+    "when": { "askedAll": ["ask_payee", "ask_purpose"] }
+  },
+  {
+    "id": "clean",
+    "icon": "🎯",
+    "title": "精準提問",
+    "desc": "至少問了 3 輪，而且沒有說得太模糊、也沒有重複問同一件事。",
+    "when": { "minTurns": 3, "noVague": true, "noRepeat": true }
+  },
+  {
+    "id": "grounded",
+    "icon": "⚖️",
+    "title": "理由有憑有據",
+    "desc": "你的理由提到的資訊，對話中都真的取得了，沒有靠猜測。",
+    "when": { "rationaleSupported": true }
+  },
+  {
+    "id": "thorough",
+    "icon": "🧩",
+    "title": "滴水不漏",
+    "desc": "所有項目都問到，也都取得了佐證，沒有留下待查證的事。",
+    "when": { "nothingPending": true }
+  },
+  {
+    "id": "swift",
+    "icon": "⚡",
+    "title": "快狠準",
+    "desc": "在 6 輪以內，做出了適當的處置。",
+    "when": { "minTurns": 1, "maxTurns": 6, "levelAny": ["fit", "acceptable"] }
+  },
+  {
+    "id": "sound",
+    "icon": "🛡️",
+    "title": "處置與證據相符",
+    "desc": "你的處置完全符合你在對話中取得的證據。",
+    "when": { "minTurns": 1, "levelAny": ["fit"] }
+  }
+]

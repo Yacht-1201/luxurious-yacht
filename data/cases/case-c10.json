@@ -1,0 +1,206 @@
+{
+  "id": "C10",
+  "label": "案例 C10：購車款項",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "normal",
+  "skills": [
+    "context",
+    "proportionality"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯十五萬，是買車的頭期款。",
+  "persona": "33歲上班族，第一次買車，說話清楚，覺得銀行確認是正常的。",
+  "voice": "輕鬆的台灣口語，語氣開心、願意分享，會自然提到車款與簽約經過。",
+  "voiceExamples": [
+    "你問沒關係，我很樂意說。",
+    "我訂購單有帶，需要的話可以看。",
+    "第一次買車，確認一下我也比較安心。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯十五萬元作為購車頭期款。",
+      "speakable": true
+    },
+    {
+      "text": "客戶有訂購單，公司戶名、金額與帳戶和匯款相符。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "你可以問得更具體一點嗎？",
+    "好呀，你想知道哪一部分？"
+  ],
+  "clues": [
+    {
+      "id": "C10_INITIATOR",
+      "keyClue": false,
+      "title": "客戶自己決定、沒有人在指示",
+      "pendingTitle": "是否為客戶自己決定、有無他人指示",
+      "summary": "這筆匯款是客戶自己到展示中心看車、簽訂購單後決定的，沒有別人在指示他。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_initiator",
+        "ask_third_party",
+        "ask_scam_direct"
+      ],
+      "probes": {},
+      "disclosure": "這筆匯款是客戶自己到展示中心看車、簽訂購單後決定的，沒有別人在指示他。",
+      "mockReply": "是我自己去展示中心看車、簽訂購單後決定的，沒有人叫我。",
+      "repeatReply": "就是我自己簽的訂購單。",
+      "whyItMatters": "確認是客戶自己的決定，才不會把正常交易當成風險。",
+      "suggestedQuestion": "這筆匯款是你自己決定的嗎？有沒有別人在指示？",
+      "rationaleHints": [
+        "自己決定|自願|沒有人"
+      ],
+      "corroboratedBy": [
+        "C10_DOCS"
+      ]
+    },
+    {
+      "id": "C10_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說用途是購買新車的頭期款十五萬元。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說用途是購買新車的頭期款十五萬元。",
+      "mockReply": "用途是買新車的頭期款，十五萬。",
+      "repeatReply": "就是買車的頭期款。",
+      "whyItMatters": "用途要能和資料對得起來。",
+      "suggestedQuestion": "這筆匯款是做什麼用的？",
+      "rationaleHints": [
+        "用途|目的"
+      ],
+      "corroboratedBy": [
+        "C10_DOCS"
+      ]
+    },
+    {
+      "id": "C10_PAYEE",
+      "keyClue": false,
+      "title": "收款人身分與關係",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "客戶說收款人是車商的公司帳戶，戶名是「大川汽車股份有限公司」，是在展示中心簽約時業務員提供的。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "客戶說收款人是車商的公司帳戶，戶名是「大川汽車股份有限公司」，是在展示中心簽約時業務員提供的。",
+      "mockReply": "收款人是車商的公司帳戶，戶名是大川汽車，是簽約時業務員給我的。",
+      "repeatReply": "收款人就是車商公司。",
+      "whyItMatters": "收款人身分要能和資料對得起來。",
+      "suggestedQuestion": "收款人是誰？帳號是怎麼拿到的？",
+      "rationaleHints": [
+        "收款人|戶名"
+      ],
+      "corroboratedBy": [
+        "C10_DOCS"
+      ]
+    },
+    {
+      "id": "C10_DOCS",
+      "keyClue": true,
+      "title": "客戶可出示的資料",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶帶了訂購單，上面有車款、頭期款十五萬元與匯款帳戶，公司戶名和帳號與要匯的帳戶相符。",
+      "evidence": "corroborated",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶帶了訂購單，上面有車款、頭期款十五萬元與匯款帳戶，公司戶名和帳號與要匯的帳戶相符。",
+      "mockReply": "我有訂購單，上面有車款、頭期款十五萬，還有匯款帳戶，跟我要匯的一樣。",
+      "repeatReply": "我有訂購單可以給你看。",
+      "whyItMatters": "可核對的資料才能把自述變成佐證。",
+      "suggestedQuestion": "你有沒有訂購單或其他資料可以核對？",
+      "rationaleHints": [
+        "訂購單|合約|車商|頭期款",
+        "佐證|資料|證明|紀錄|文件"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "這是資料可以核對的正常交易：取得佐證後可繼續核對；過度保守的處置不算錯，但沒有必要。",
+    "caseSummary": {
+      "title": "購車頭期款（正常）",
+      "overview": "客戶要匯頭期款給車商公司帳戶，持有訂購單，並說明是自己到展示中心簽約。",
+      "truth": [
+        "客戶自己到展示中心看車、簽訂購單，沒有別人在指示。",
+        "用途是購車頭期款十五萬元。",
+        "訂購單上的公司戶名、金額與帳戶和匯款相符。"
+      ]
+    },
+    "decisions": {
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C10_DOCS"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已取得可核對的資料，金額、收款人與用途對得起來，繼續核對是合理的下一步。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C10_INITIATOR",
+              "C10_PURPOSE",
+              "C10_PAYEE"
+            ]
+          },
+          "level": "weak",
+          "explain": "客戶說法一致，但目前都只是自述，還沒有取得佐證；繼續核對之前，建議先請客戶出示資料。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前幾乎沒有取得資訊，也沒有佐證，直接繼續核對的依據不足；先補問再決定。"
+        }
+      ],
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C10_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，暫停補查偏保守，但不算錯；資料齊備時也可以直接繼續核對。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前還沒有取得足夠資訊與佐證，先暫停並補查是合理處置。下一步可請客戶出示可核對的資料。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C10_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，升級給主管偏保守，非必要；有疑慮時仍可接受。"
+        },
+        {
+          "level": "acceptable",
+          "explain": "目前資訊還不足，請主管協助可以接受；不過先補問、請客戶出示資料，通常更有效率。"
+        }
+      ]
+    }
+  }
+}

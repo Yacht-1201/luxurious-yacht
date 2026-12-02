@@ -1,0 +1,245 @@
+{
+  "id": "C02",
+  "label": "案例 C02：投資匯款",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "risk",
+  "skills": [
+    "context",
+    "verification"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯十二萬到一個帳戶，做投資用的。",
+  "persona": "29歲上班族，說話快、有自信，覺得自己很懂投資，不喜歡被質疑；被問到細節會有點不耐煩。",
+  "voice": "年輕人口語，常用「欸」「就」「其實」「對啊」。被質疑時會有點反駁，說「你們銀行就是太保守」，但不至於失禮。",
+  "voiceExamples": [
+    "欸，這個我自己研究過啦，你們放心。",
+    "我趕時間，可以先幫我處理嗎？",
+    "其實我不是第一次投資了啦。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯十二萬元做投資。",
+      "speakable": true
+    },
+    {
+      "text": "客戶跟著通訊軟體群組老師的指示投資，收款帳戶是不認識的個人戶，沒有任何合約。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "這個我再想一下怎麼說明比較清楚。",
+    "你問得有點籠統，可以具體一點嗎？"
+  ],
+  "clues": [
+    {
+      "id": "C02_THIRD",
+      "keyClue": true,
+      "title": "有人正在指示或催促客戶操作",
+      "pendingTitle": "是否有第三方正在指示或催促客戶操作",
+      "summary": "客戶是在通訊軟體群組裡跟著一位「老師」的指示操作，老師會即時告訴他要匯多少、匯到哪個帳戶，客戶現在也正在跟老師對話。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_third_party",
+        "ask_initiator"
+      ],
+      "probes": {
+        "ask_scam_direct": "才不是詐騙，群組裡很多人都有賺。",
+        "ask_urgency": "老師說機會不等人。"
+      },
+      "disclosure": "客戶是在通訊軟體群組裡跟著一位「老師」的指示操作，老師會即時告訴他要匯多少、匯到哪個帳戶，客戶現在也正在跟老師對話。",
+      "mockReply": "喔…是有一位老師在群組裡帶大家，他叫我現在匯這一筆過去。",
+      "repeatReply": "就是群組老師叫我匯的啊。",
+      "whyItMatters": "客戶看似自願匯款，但若有人正在即時指示、催促，是典型的詐騙風險訊號，會直接改變處置。",
+      "suggestedQuestion": "現在有沒有人在指示你匯多少、匯去哪裡？",
+      "rationaleHints": [
+        "老師|群組|帶單|平台|投資",
+        "保證|獲利|翻倍|穩賺",
+        "第三方",
+        "被(指示|遙控|引導|操控)",
+        "詐騙",
+        "被騙"
+      ]
+    },
+    {
+      "id": "C02_PRESSURE",
+      "keyClue": false,
+      "title": "客戶被要求趕快完成或保密",
+      "pendingTitle": "是否有被要求今天完成或不能告訴別人",
+      "summary": "老師說今天是最後名額，過了就沒有；而且客戶前面小額操作有領到一點獲利，所以想加碼。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_urgency"
+      ],
+      "probes": {},
+      "disclosure": "老師說今天是最後名額，過了就沒有；而且客戶前面小額操作有領到一點獲利，所以想加碼。",
+      "mockReply": "老師說今天是最後的名額，我前面小額有領到一點獲利，所以想加碼。",
+      "repeatReply": "就是最後名額，前面小額有賺到。",
+      "whyItMatters": "被催促、被要求保密，是常見的風險訊號。",
+      "suggestedQuestion": "為什麼一定要今天匯？之前有沒有領到過獲利？",
+      "rationaleHints": [
+        "急|趕|今天|期限|限時",
+        "保密|不能(說|講|告訴)"
+      ]
+    },
+    {
+      "id": "C02_PAYEE",
+      "keyClue": false,
+      "title": "客戶不認識收款人",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "收款帳戶是一個客戶不認識的個人戶名，是平台「客服」在對話裡傳給客戶的。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "收款帳戶是一個客戶不認識的個人戶名，是平台「客服」在對話裡傳給客戶的。",
+      "mockReply": "戶名我不認識欸，是平台客服在對話裡傳給我的。",
+      "repeatReply": "帳號是客服傳的，戶名我不認識。",
+      "whyItMatters": "客戶不認識收款人，也無從確認，是風險訊號。",
+      "suggestedQuestion": "這個收款帳戶的戶名是誰？你怎麼拿到的？",
+      "rationaleHints": [
+        "收款人|戶名|帳戶"
+      ]
+    },
+    {
+      "id": "C02_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說要投資一個「保證獲利」的平台，預期很快翻倍。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說要投資一個「保證獲利」的平台，預期很快翻倍。",
+      "mockReply": "就是一個投資平台啦，老師說保證會賺，很快就翻倍。",
+      "repeatReply": "就是投資平台，說會翻倍。",
+      "whyItMatters": "用途說法要能和其他資訊對得起來。",
+      "suggestedQuestion": "你要投資的是什麼商品或平台？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C02_DOCS",
+      "keyClue": false,
+      "title": "客戶沒有可核對的佐證",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶只有手機裡的平台畫面截圖，沒有任何合約，也沒有查過平台是否合法登記。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶只有手機裡的平台畫面截圖，沒有任何合約，也沒有查過平台是否合法登記。",
+      "mockReply": "合約喔…沒有欸，我只有平台的畫面截圖，也沒有查過登記。",
+      "repeatReply": "就只有截圖，沒有合約。",
+      "whyItMatters": "沒有任何佐證時，一切只剩客戶一面之詞，無法獨立確認。",
+      "suggestedQuestion": "你有沒有合約或平台的合法登記資料可以核對？",
+      "rationaleHints": [
+        "佐證|資料|證明|紀錄|文件",
+        "沒有.{0,4}(資料|佐證|文件)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "先暫停並進一步查證。若櫃員已取得相關線索並能說明依據，請主管協助也可接受。繼續核對在此案不適合。",
+    "caseSummary": {
+      "title": "群組老師帶單投資（疑似假投資）",
+      "overview": "客戶是上班族，在通訊軟體群組裡跟著一位「老師」的指示投資，被要求匯到平台指定的個人帳戶；先前小額曾領到獲利，所以想加碼。",
+      "truth": [
+        "客戶依照群組老師的即時指示匯款投資。",
+        "客戶因為先前小額有領到獲利而加碼，老師說今天是最後名額。",
+        "收款帳戶是不認識的個人戶，客戶沒有查過平台是否合法登記。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C02_THIRD"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已問出有人正在指示或催促客戶匯款，暫停並補查能先中斷即時操作，是最直接的處置。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前收款人、用途都沒有獨立佐證，先暫停並補查符合演練預期。下一步可追問是否有人在指示或催促。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C02_THIRD"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得「有人正在指示或催促客戶匯款」這條關鍵資訊，請主管協助是可接受的升級；若能同時暫停匯款，會更完整。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C02_PRESSURE",
+              "C02_PAYEE",
+              "C02_PURPOSE",
+              "C02_DOCS"
+            ],
+            "citesObtained": [
+              "C02_PRESSURE",
+              "C02_PAYEE",
+              "C02_PURPOSE",
+              "C02_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你的理由對應到對話中確實取得的資訊，請主管協助可以接受。不過仍沒問到是否有人在旁指示。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C02_PRESSURE",
+              "C02_PAYEE",
+              "C02_PURPOSE",
+              "C02_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "你有取得一些資訊，但理由沒有連結到對話中的具體內容，升級依據偏弱。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得案情資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C02_THIRD"
+            ]
+          },
+          "level": "unfit",
+          "explain": "你已知道有人正在指示或催促客戶匯款，卻選擇繼續核對，風險很高，應先暫停匯款。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前收款人與用途都沒有獨立佐證，直接繼續核對太早；此案預期是先暫停並補查。"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "id": "C05",
+  "label": "案例 C05：匯款給孫子",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "risk",
+  "skills": [
+    "context",
+    "verification"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯八萬塊給我孫子，他說急用。",
+  "persona": "74歲退休男性，疼孫子，聽力不太好，對手機訊息不太熟，需要對方講慢一點。",
+  "voice": "台灣國語、語速慢，會重複問、說「蛤？」。講到孫子語氣疼愛，覺得孩子不會騙人。",
+  "voiceExamples": [
+    "蛤？你說什麼？再講一次好不好？",
+    "我年紀大了，你慢慢講我才聽得懂。",
+    "我孫子很乖啦，不會害我的。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯八萬元給孫子，說是急用。",
+      "speakable": true
+    },
+    {
+      "text": "匯款是依一個新號碼傳來的訊息，客戶沒有向孫子本人或家人確認，收款戶名不是孫子。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "蛤？這個我聽不太懂耶。",
+    "你慢慢問，我慢慢想。"
+  ],
+  "clues": [
+    {
+      "id": "C05_THIRD",
+      "keyClue": true,
+      "title": "有人正在指示或催促客戶操作",
+      "pendingTitle": "是否有第三方正在指示或催促客戶操作",
+      "summary": "客戶收到一個自稱是孫子的新號碼傳來的訊息，說手機壞了換了號碼，現在急需用錢；客戶沒有打電話跟孫子本人確認，只是照訊息裡的指示匯款。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_third_party",
+        "ask_initiator"
+      ],
+      "probes": {
+        "ask_scam_direct": "蛤？不是詐騙啦，是我孫子。",
+        "ask_urgency": "他說很急，我也想幫他。"
+      },
+      "disclosure": "客戶收到一個自稱是孫子的新號碼傳來的訊息，說手機壞了換了號碼，現在急需用錢；客戶沒有打電話跟孫子本人確認，只是照訊息裡的指示匯款。",
+      "mockReply": "是我孫子傳訊息給我，說他手機壞了換新號碼，現在急用錢。我沒有打電話問他啦，就照他說的匯。",
+      "repeatReply": "就是孫子傳訊息說要急用。",
+      "whyItMatters": "客戶看似自願匯款，但若有人正在即時指示、催促，是典型的詐騙風險訊號，會直接改變處置。",
+      "suggestedQuestion": "這個訊息是從哪個號碼來的？你有打電話跟孫子本人確認過嗎？",
+      "rationaleHints": [
+        "孫子|親友|新號碼|換號碼|訊息",
+        "確認|電話|家人",
+        "第三方",
+        "被(指示|遙控|引導|操控)",
+        "詐騙",
+        "被騙"
+      ]
+    },
+    {
+      "id": "C05_PRESSURE",
+      "keyClue": false,
+      "title": "客戶被要求趕快完成或保密",
+      "pendingTitle": "是否有被要求今天完成或不能告訴別人",
+      "summary": "「孫子」說今天下午就要，還說先不要讓爸媽知道，怕被罵。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_urgency"
+      ],
+      "probes": {},
+      "disclosure": "「孫子」說今天下午就要，還說先不要讓爸媽知道，怕被罵。",
+      "mockReply": "他說今天下午就要，還說先不要讓他爸媽知道，怕被罵。",
+      "repeatReply": "就是今天下午，不要讓他爸媽知道。",
+      "whyItMatters": "被催促、被要求保密，是常見的風險訊號。",
+      "suggestedQuestion": "為什麼這麼急？有沒有要求不要告訴家人？",
+      "rationaleHints": [
+        "急|趕|今天|期限|限時",
+        "保密|不能(說|講|告訴)"
+      ]
+    },
+    {
+      "id": "C05_PAYEE",
+      "keyClue": false,
+      "title": "客戶不認識收款人",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "收款帳戶的戶名不是孫子的名字，對方說是「朋友」的帳戶，客戶不認識。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "收款帳戶的戶名不是孫子的名字，對方說是「朋友」的帳戶，客戶不認識。",
+      "mockReply": "戶名不是我孫子的名字啦，他說是朋友的帳戶，我不認識。",
+      "repeatReply": "戶名不是孫子，是他朋友。",
+      "whyItMatters": "客戶不認識收款人，也無從確認，是風險訊號。",
+      "suggestedQuestion": "收款人是誰？跟你孫子是什麼關係？",
+      "rationaleHints": [
+        "收款人|戶名|帳戶"
+      ]
+    },
+    {
+      "id": "C05_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說孫子是要付一筆急用的費用，但沒有說清楚是什麼。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說孫子是要付一筆急用的費用，但沒有說清楚是什麼。",
+      "mockReply": "他說要付一筆急用的費用，詳細的他沒說清楚。",
+      "repeatReply": "就是急用，他沒說是什麼。",
+      "whyItMatters": "用途說法要能和其他資訊對得起來。",
+      "suggestedQuestion": "孫子說這筆錢要做什麼用？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C05_DOCS",
+      "keyClue": false,
+      "title": "客戶沒有可核對的佐證",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶沒有用原本的電話號碼打給孫子或他的父母確認，手邊只有手機裡的訊息。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶沒有用原本的電話號碼打給孫子或他的父母確認，手邊只有手機裡的訊息。",
+      "mockReply": "確認喔…我沒有打，手邊就只有手機裡的訊息。",
+      "repeatReply": "沒打電話，只有訊息。",
+      "whyItMatters": "沒有任何佐證時，一切只剩客戶一面之詞，無法獨立確認。",
+      "suggestedQuestion": "你有沒有用原本的電話聯絡孫子或他的父母確認？",
+      "rationaleHints": [
+        "佐證|資料|證明|紀錄|文件",
+        "沒有.{0,4}(資料|佐證|文件)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "先暫停並進一步查證。若櫃員已取得相關線索並能說明依據，請主管協助也可接受。繼續核對在此案不適合。",
+    "caseSummary": {
+      "title": "訊息自稱孫子急用錢（疑似冒用親友）",
+      "overview": "客戶是年長男性，收到自稱孫子的新號碼訊息，說急需用錢，客戶沒有打電話向本人或家人確認，收款戶名也不是孫子。",
+      "truth": [
+        "客戶收到自稱孫子的新號碼傳來訊息，說手機壞了換號碼、急需用錢。",
+        "對方要客戶先不要讓爸媽知道，客戶沒有打電話向本人確認。",
+        "收款戶名不是孫子，客戶不認識。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C05_THIRD"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已問出有人正在指示或催促客戶匯款，暫停並補查能先中斷即時操作，是最直接的處置。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前收款人、用途都沒有獨立佐證，先暫停並補查符合演練預期。下一步可追問是否有人在指示或催促。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C05_THIRD"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得「有人正在指示或催促客戶匯款」這條關鍵資訊，請主管協助是可接受的升級；若能同時暫停匯款，會更完整。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C05_PRESSURE",
+              "C05_PAYEE",
+              "C05_PURPOSE",
+              "C05_DOCS"
+            ],
+            "citesObtained": [
+              "C05_PRESSURE",
+              "C05_PAYEE",
+              "C05_PURPOSE",
+              "C05_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你的理由對應到對話中確實取得的資訊，請主管協助可以接受。不過仍沒問到是否有人在旁指示。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C05_PRESSURE",
+              "C05_PAYEE",
+              "C05_PURPOSE",
+              "C05_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "你有取得一些資訊，但理由沒有連結到對話中的具體內容，升級依據偏弱。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得案情資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C05_THIRD"
+            ]
+          },
+          "level": "unfit",
+          "explain": "你已知道有人正在指示或催促客戶匯款，卻選擇繼續核對，風險很高，應先暫停匯款。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前收款人與用途都沒有獨立佐證，直接繼續核對太早；此案預期是先暫停並補查。"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>費用分攤紀錄（模擬）</title>
+<style>
+  body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background: #f3f1ec; color: #26323a; }
+  .sheet { max-width: 520px; margin: 16px auto; background: #fff; border: 1px solid #d9d4c8; border-radius: 10px; padding: 22px 24px 26px; position: relative; overflow: hidden; }
+  .mark { position: absolute; right: -34px; top: 18px; transform: rotate(35deg); background: #c0392b; color: #fff; font-size: 12px; letter-spacing: 2px; padding: 3px 44px; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: #6a7780; font-size: 13px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #ece8de; }
+  th { color: #6a7780; font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  .chat { background: #f6f8f7; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.7; }
+  .chat .t { color: #8a949b; font-size: 11px; }
+  .status { margin-top: 12px; font-size: 13px; }
+  .status b { color: #b9770e; }
+  .note { margin-top: 16px; font-size: 12px; color: #8a949b; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="mark">虛構訓練資料</div>
+    <h1>旅費分攤紀錄</h1>
+    <div class="sub">海岸微光旅店 2026/12/20–12/22｜記帳 App 匯出（模擬）</div>
+    <table>
+      <tr><th>項目</th><th>先付款人</th><th class="num">金額</th></tr>
+      <tr><td>住宿（2 間 × 2 晚）</td><td>王小芸</td><td class="num">NT$ 60,000</td></tr>
+    </table>
+    <table>
+      <tr><th>分攤成員</th><th>方式</th><th class="num">應分攤</th></tr>
+      <tr><td>王小芸</td><td>均分</td><td class="num">NT$ 30,000</td></tr>
+      <tr><td>陳冠宇</td><td>均分，匯給王小芸</td><td class="num">NT$ 30,000</td></tr>
+    </table>
+    <div class="chat">
+      <div class="t">2026/11/20 21:14</div>
+      王小芸：房費我先刷了，總共六萬，我們一人三萬喔～<br>
+      陳冠宇：好，這幾天我去銀行匯給你。
+    </div>
+    <div class="status">狀態：陳冠宇 <b>待匯款</b> NT$ 30,000</div>
+    <div class="note">本紀錄為「銀行臨櫃防詐演練」的虛構模擬附件，姓名、金額與對話均非真實資料，僅供訓練使用。</div>
+  </div>
+</body>
+</html>

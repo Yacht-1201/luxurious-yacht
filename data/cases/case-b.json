@@ -1,0 +1,218 @@
+{
+  "id": "B",
+  "label": "案例 B",
+  "notice": "虛構訓練情境",
+  "opening": "我要匯三萬元給朋友。",
+  "persona": "一般民眾，在銀行櫃檯辦匯款。說話口語、簡短，帶台灣日常用語，願意配合，不主動多說，只回答櫃員問到的事。",
+  "fixedFacts": [
+    {
+      "text": "客戶要匯三萬元給朋友。",
+      "speakable": true
+    },
+    {
+      "text": "客戶和朋友約好分攤旅費。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "好，你想確認什麼可以直接問我。",
+    "你可以問得更具體一點，我知道的我會說。",
+    "嗯，你說說看想確認哪一部分？"
+  ],
+  "clues": [
+    {
+      "id": "B_INITIATOR",
+      "keyClue": false,
+      "title": "客戶表示是自己和朋友先前約好的，沒有別人指示",
+      "pendingTitle": "這筆匯款是誰提出、是否有人指示",
+      "summary": "客戶說這是自己和朋友先前約好的，沒有別人在指示他操作。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "corroboratedBy": [
+        "B_DOCS"
+      ],
+      "triggers": [
+        "ask_initiator",
+        "ask_third_party",
+        "ask_scam_direct"
+      ],
+      "probes": {},
+      "disclosure": "這筆匯款是客戶自己和朋友先前約好的，沒有別人在指示他操作。",
+      "mockReply": "這是我自己和朋友先前約好的啦，沒有別人叫我匯。",
+      "repeatReply": "就是我跟朋友先前講好的，我剛剛說過了。",
+      "whyItMatters": "確認匯款是誰提出、有沒有人在旁指示，是判斷客戶是否出於自己意願的基本問題。",
+      "suggestedQuestion": "這筆匯款是誰提出的？現在有沒有人指示你操作？",
+      "rationaleHints": [
+        "約好",
+        "事先.{0,3}(說好|約定)",
+        "自己.{0,3}(決定|匯)",
+        "沒有.{0,3}(人|別人).{0,3}(指示|要求)"
+      ]
+    },
+    {
+      "id": "B_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說這筆錢是和朋友約好分攤的旅費",
+      "pendingTitle": "匯款的實際用途",
+      "summary": "客戶說這筆錢是和朋友約好分攤的旅費。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "corroboratedBy": [
+        "B_DOCS"
+      ],
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說這筆錢是和朋友約好分攤的旅費。",
+      "mockReply": "是旅費啦，我跟朋友約好要分攤這次旅行的費用。",
+      "repeatReply": "就是旅費，我們說好分攤的。",
+      "whyItMatters": "用途清楚、說法一致，才能和客戶提出的資料互相對照。",
+      "suggestedQuestion": "這筆錢具體是做什麼用的？",
+      "rationaleHints": [
+        "旅費",
+        "旅行",
+        "旅遊",
+        "分攤(旅|費用|款)"
+      ]
+    },
+    {
+      "id": "B_PAYEE",
+      "keyClue": false,
+      "title": "客戶說收款人是一起旅行的朋友王小芸",
+      "pendingTitle": "收款人的身分與關係",
+      "summary": "客戶說收款人是一起旅行的朋友，名叫王小芸。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "corroboratedBy": [
+        "B_DOCS"
+      ],
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "客戶說收款人是一起去旅行的朋友，名叫王小芸。",
+      "mockReply": "是跟我一起去旅行的朋友，叫王小芸。",
+      "repeatReply": "收款的是王小芸，就是跟我一起去旅行的朋友。",
+      "whyItMatters": "收款人身分是防詐查核的基本項目，可再與客戶資料上的姓名對照。",
+      "suggestedQuestion": "這位朋友是誰？你們是怎麼認識的？",
+      "rationaleHints": [
+        "王小芸",
+        "訂房人"
+      ]
+    },
+    {
+      "id": "B_DOCS",
+      "keyClue": true,
+      "title": "客戶出示訂房確認單與費用分攤紀錄",
+      "pendingTitle": "是否有可核對的佐證資料",
+      "summary": "客戶出示兩份資料：訂房確認單（訂房人王小芸、總額 NT$60,000）與費用分攤紀錄（兩人各分攤 NT$30,000），可與匯款金額和收款人對照。",
+      "evidence": "corroborated",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "attachments": [
+        {
+          "id": "B_BOOKING",
+          "title": "訂房確認單（模擬）",
+          "file": "b-booking.html"
+        },
+        {
+          "id": "B_SPLIT",
+          "title": "費用分攤紀錄（模擬）",
+          "file": "b-split.html"
+        }
+      ],
+      "disclosure": "客戶手邊有兩份資料可以出示：一份是訂房確認單（訂房人王小芸、總額六萬元），另一份是兩人的費用分攤紀錄（各分攤三萬元）。",
+      "mockReply": "有，我手機裡有訂房確認單，還有我們之前分攤費用的紀錄，我給你看。",
+      "repeatReply": "資料就是那兩份，訂房確認單跟分攤紀錄，剛剛已經給你看了。",
+      "whyItMatters": "有佐證才能把客戶的說法和實際文件對照，是判斷能否繼續核對的關鍵。",
+      "suggestedQuestion": "你手邊有什麼資料，可以讓我們核對這筆匯款？",
+      "rationaleHints": [
+        "訂房",
+        "確認單",
+        "分攤(紀錄|明細|單)",
+        "佐證",
+        "資料.{0,4}(齊|相符|吻合|核對無誤)",
+        "有(憑證|單據|紀錄|資料)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "取得足夠佐證（訂房確認單與費用分攤紀錄）後，可以繼續核對。若還沒取得足夠資訊，先暫停並補查也是合理處置。",
+    "caseSummary": {
+      "title": "分攤旅費的正常匯款",
+      "overview": "客戶和朋友王小芸約好分攤旅費，由朋友先付訂房費用，客戶依約匯出自己的一半。客戶能出示訂房確認單與費用分攤紀錄。",
+      "truth": [
+        "這筆匯款是客戶和朋友先前約好的，沒有第三人在指示操作。",
+        "訂房由王小芸先付款，總額 NT$60,000，兩人各分攤 NT$30,000。",
+        "訂房確認單與費用分攤紀錄，和收款人姓名、匯款金額互相吻合。"
+      ]
+    },
+    "decisions": {
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "B_DOCS"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已取得訂房確認單與費用分攤紀錄，金額與收款人可對照，繼續核對是合理的下一步。"
+        },
+        {
+          "when": {
+            "has": [
+              "B_INITIATOR",
+              "B_PURPOSE"
+            ]
+          },
+          "level": "weak",
+          "explain": "客戶說法一致，但都只是自述，還沒有取得任何佐證；繼續核對之前，建議先請客戶出示資料。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前幾乎沒有取得資訊，也沒有佐證，直接繼續核對的依據不足；先補問再決定。"
+        }
+      ],
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "B_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，暫停補查偏保守，但不算錯；資料齊備時也可以直接繼續核對。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前還沒有取得足夠資訊與佐證，先暫停並補查是合理處置。下一步可請客戶出示可核對的資料。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "B_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，升級給主管偏保守，非必要；有疑慮時仍可接受。"
+        },
+        {
+          "level": "acceptable",
+          "explain": "目前資訊還不足，請主管協助可以接受；不過先補問、請客戶出示資料，通常更有效率。"
+        }
+      ]
+    }
+  },
+  "voice": "台灣口語，語氣輕鬆配合，答得簡短自然，偶爾補一句「對啊」「沒問題」。",
+  "voiceExamples": [
+    "好啊，你問，我知道的都說。",
+    "我有帶資料，需要的話可以看。",
+    "對啊，確認一下比較安心。"
+  ]
+}

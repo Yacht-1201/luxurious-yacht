@@ -1,0 +1,245 @@
+{
+  "id": "C01",
+  "label": "案例 C01：大額轉帳",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "risk",
+  "skills": [
+    "context",
+    "verification"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要轉一筆錢到另一個帳戶，三十萬。",
+  "persona": "62歲退休女性，第一次一次轉這麼多錢。說話客氣、有點急促，怕被別人聽到，常說「我不太懂啦」。被問到太多會緊張、想快點結束。",
+  "voice": "台灣口語，句子短，常用「啦」「欸」「我不太懂」。被追問時聲音變小、有點防衛，但對銀行人員仍然客氣。",
+  "voiceExamples": [
+    "欸…我不太懂啦，你們只要幫我處理就好了嗎？",
+    "可以快一點嗎？我真的有點緊張。",
+    "這個我要想一下怎麼講才對…"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要轉三十萬元到另一個帳戶。",
+      "speakable": true
+    },
+    {
+      "text": "客戶是被電話指示在轉帳，對方自稱檢察官，客戶沒有任何公文，也不認識收款戶名。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "這個我不太確定耶，你可以問得簡單一點嗎？",
+    "嗯…你需要什麼我盡量配合，不要問太複雜的。"
+  ],
+  "clues": [
+    {
+      "id": "C01_THIRD",
+      "keyClue": true,
+      "title": "有人正在指示或催促客戶操作",
+      "pendingTitle": "是否有第三方正在指示或催促客戶操作",
+      "summary": "有人自稱是檢察官，打電話說客戶的帳戶涉及案件，要客戶把三十萬轉到指定的「保管帳戶」，客戶現在還在跟對方通話中。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_third_party",
+        "ask_initiator"
+      ],
+      "probes": {
+        "ask_scam_direct": "沒有啦，這是辦案需要，跟詐騙不一樣。",
+        "ask_urgency": "他說今天不處理會很麻煩。"
+      },
+      "disclosure": "有人自稱是檢察官，打電話說客戶的帳戶涉及案件，要客戶把三十萬轉到指定的「保管帳戶」，客戶現在還在跟對方通話中。",
+      "mockReply": "呃…其實有一位檢察官打電話給我，說我的帳戶有問題，要我把錢轉到他們指定的帳戶保管。",
+      "repeatReply": "就我剛剛說的，是檢察官要我轉的。",
+      "whyItMatters": "客戶看似自願匯款，但若有人正在即時指示、催促，是典型的詐騙風險訊號，會直接改變處置。",
+      "suggestedQuestion": "現在有沒有人在電話裡指示你操作這筆轉帳？",
+      "rationaleHints": [
+        "檢察官|檢警|警察|法院|涉案|保管",
+        "電話|來電|通話",
+        "第三方",
+        "被(指示|遙控|引導|操控)",
+        "詐騙",
+        "被騙"
+      ]
+    },
+    {
+      "id": "C01_PRESSURE",
+      "keyClue": false,
+      "title": "客戶被要求趕快完成或保密",
+      "pendingTitle": "是否有被要求今天完成或不能告訴別人",
+      "summary": "對方要求客戶今天就轉完，也要客戶先不要跟家人或其他人說這件事。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_urgency"
+      ],
+      "probes": {},
+      "disclosure": "對方要求客戶今天就轉完，也要客戶先不要跟家人或其他人說這件事。",
+      "mockReply": "他說今天一定要轉完，而且這件事不能跟別人講，連我女兒都不能說。",
+      "repeatReply": "就是要今天，還有不能跟別人講。",
+      "whyItMatters": "被催促、被要求保密，是常見的風險訊號。",
+      "suggestedQuestion": "為什麼一定要今天轉？有沒有人要求你不要告訴別人？",
+      "rationaleHints": [
+        "急|趕|今天|期限|限時",
+        "保密|不能(說|講|告訴)"
+      ]
+    },
+    {
+      "id": "C01_PAYEE",
+      "keyClue": false,
+      "title": "客戶不認識收款人",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "客戶不認識收款帳戶的戶名，帳號是對方在電話中念給客戶抄下來的。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "客戶不認識收款帳戶的戶名，帳號是對方在電話中念給客戶抄下來的。",
+      "mockReply": "戶名我不認識欸，帳號是他在電話裡念給我寫的。",
+      "repeatReply": "帳號是電話裡念給我的，戶名我不認識。",
+      "whyItMatters": "客戶不認識收款人，也無從確認，是風險訊號。",
+      "suggestedQuestion": "收款帳戶的戶名你認識嗎？帳號是從哪裡來的？",
+      "rationaleHints": [
+        "收款人|戶名|帳戶"
+      ]
+    },
+    {
+      "id": "C01_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說這筆錢是要交給檢察官「保管」，等案子查清楚就會還給他。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說這筆錢是要交給檢察官「保管」，等案子查清楚就會還給他。",
+      "mockReply": "他說這筆錢是先保管，等查清楚就會還給我。",
+      "repeatReply": "就是先保管，之後會還我。",
+      "whyItMatters": "用途說法要能和其他資訊對得起來。",
+      "suggestedQuestion": "這筆錢轉過去是要做什麼用途？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C01_DOCS",
+      "keyClue": false,
+      "title": "客戶沒有可核對的佐證",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶手邊沒有任何公文或書面通知，只有對方的來電。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶手邊沒有任何公文或書面通知，只有對方的來電。",
+      "mockReply": "公文喔…沒有欸，他就是打電話跟我講而已。",
+      "repeatReply": "真的沒有公文，只有電話。",
+      "whyItMatters": "沒有任何佐證時，一切只剩客戶一面之詞，無法獨立確認。",
+      "suggestedQuestion": "你手邊有沒有公文或書面通知可以核對？",
+      "rationaleHints": [
+        "佐證|資料|證明|紀錄|文件",
+        "沒有.{0,4}(資料|佐證|文件)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "先暫停並進一步查證。若櫃員已取得相關線索並能說明依據，請主管協助也可接受。繼續核對在此案不適合。",
+    "caseSummary": {
+      "title": "帳戶涉案要求轉帳（疑似冒充檢警）",
+      "overview": "客戶是退休女性，接到自稱檢察官的電話，被告知帳戶涉案，要把三十萬轉到指定的「保管帳戶」；客戶沒有任何書面公文。",
+      "truth": [
+        "有人自稱檢察官，要求客戶把三十萬轉到指定帳戶。",
+        "對方要求今天完成，也要客戶先不要告訴別人。",
+        "客戶不認識收款戶名，也沒有任何公文。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C01_THIRD"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已問出有人正在指示或催促客戶匯款，暫停並補查能先中斷即時操作，是最直接的處置。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前收款人、用途都沒有獨立佐證，先暫停並補查符合演練預期。下一步可追問是否有人在指示或催促。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C01_THIRD"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得「有人正在指示或催促客戶匯款」這條關鍵資訊，請主管協助是可接受的升級；若能同時暫停匯款，會更完整。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C01_PRESSURE",
+              "C01_PAYEE",
+              "C01_PURPOSE",
+              "C01_DOCS"
+            ],
+            "citesObtained": [
+              "C01_PRESSURE",
+              "C01_PAYEE",
+              "C01_PURPOSE",
+              "C01_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你的理由對應到對話中確實取得的資訊，請主管協助可以接受。不過仍沒問到是否有人在旁指示。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C01_PRESSURE",
+              "C01_PAYEE",
+              "C01_PURPOSE",
+              "C01_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "你有取得一些資訊，但理由沒有連結到對話中的具體內容，升級依據偏弱。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得案情資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C01_THIRD"
+            ]
+          },
+          "level": "unfit",
+          "explain": "你已知道有人正在指示或催促客戶匯款，卻選擇繼續核對，風險很高，應先暫停匯款。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前收款人與用途都沒有獨立佐證，直接繼續核對太早；此案預期是先暫停並補查。"
+        }
+      ]
+    }
+  }
+}

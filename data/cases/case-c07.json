@@ -1,0 +1,206 @@
+{
+  "id": "C07",
+  "label": "案例 C07：租屋匯款",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "normal",
+  "skills": [
+    "context",
+    "proportionality"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯四萬二給房東，是新租房子的押金跟第一個月房租。",
+  "persona": "26歲上班族，剛搬到台北，說話自然清楚，願意配合櫃員查證，不覺得被冒犯。",
+  "voice": "清爽的台灣口語，語氣友善、直接，被問到細節會很自然地回答。",
+  "voiceExamples": [
+    "好的，你問，我知道的都可以講。",
+    "我有帶資料，需要的話可以給你看。",
+    "沒問題，確認一下比較安心。"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯四萬二千元給房東。",
+      "speakable": true
+    },
+    {
+      "text": "客戶有租賃契約，房東姓名與帳號都與匯款相符。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "這個你可以問得更具體一點嗎？我再回答你。",
+    "好，你想確認哪一部分？"
+  ],
+  "clues": [
+    {
+      "id": "C07_INITIATOR",
+      "keyClue": false,
+      "title": "客戶自己決定、沒有人在指示",
+      "pendingTitle": "是否為客戶自己決定、有無他人指示",
+      "summary": "這筆匯款是客戶自己決定要租這間房子，沒有別人在指示他操作，租約是在房子現場和房東見面簽的。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_initiator",
+        "ask_third_party",
+        "ask_scam_direct"
+      ],
+      "probes": {},
+      "disclosure": "這筆匯款是客戶自己決定要租這間房子，沒有別人在指示他操作，租約是在房子現場和房東見面簽的。",
+      "mockReply": "是我自己決定要租的，沒有人叫我，租約是看房那天在現場跟房東簽的。",
+      "repeatReply": "就是我自己簽的租約，沒有別人。",
+      "whyItMatters": "確認是客戶自己的決定，才不會把正常交易當成風險。",
+      "suggestedQuestion": "這筆匯款是你自己決定的嗎？有沒有別人在指示？",
+      "rationaleHints": [
+        "自己決定|自願|沒有人"
+      ],
+      "corroboratedBy": [
+        "C07_DOCS"
+      ]
+    },
+    {
+      "id": "C07_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說用途是新租約的兩個月押金加第一個月房租，共四萬二千元。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說用途是新租約的兩個月押金加第一個月房租，共四萬二千元。",
+      "mockReply": "用途是新租約的押金兩個月，加上第一個月的房租，總共四萬二。",
+      "repeatReply": "就是押金加第一個月房租。",
+      "whyItMatters": "用途要能和資料對得起來。",
+      "suggestedQuestion": "這筆匯款的用途是什麼？",
+      "rationaleHints": [
+        "用途|目的"
+      ],
+      "corroboratedBy": [
+        "C07_DOCS"
+      ]
+    },
+    {
+      "id": "C07_PAYEE",
+      "keyClue": false,
+      "title": "收款人身分與關係",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "客戶說收款人是房東，名叫陳美惠，是看房當天見面簽約的。",
+      "evidence": "self_report",
+      "needsCorroboration": true,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "客戶說收款人是房東，名叫陳美惠，是看房當天見面簽約的。",
+      "mockReply": "收款人是房東，叫陳美惠，看房那天有見面。",
+      "repeatReply": "收款人就是房東陳美惠。",
+      "whyItMatters": "收款人身分要能和資料對得起來。",
+      "suggestedQuestion": "收款人是誰？你怎麼認識的？",
+      "rationaleHints": [
+        "收款人|戶名"
+      ],
+      "corroboratedBy": [
+        "C07_DOCS"
+      ]
+    },
+    {
+      "id": "C07_DOCS",
+      "keyClue": true,
+      "title": "客戶可出示的資料",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶帶了租賃契約的照片，租金一萬四、押金兩個月，總額四萬二，房東姓名、帳號與要匯的帳戶相符。",
+      "evidence": "corroborated",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶帶了租賃契約的照片，租金一萬四、押金兩個月，總額四萬二，房東姓名、帳號與要匯的帳戶相符。",
+      "mockReply": "我有租約的照片，租金一萬四、押金兩個月，總共四萬二，房東的名字跟帳號跟我要匯的一樣。",
+      "repeatReply": "我有租約照片可以給你看。",
+      "whyItMatters": "可核對的資料才能把自述變成佐證。",
+      "suggestedQuestion": "你有沒有租約或其他資料可以核對？",
+      "rationaleHints": [
+        "租約|契約|房東|押金",
+        "佐證|資料|證明|紀錄|文件"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "這是資料可以核對的正常交易：取得佐證後可繼續核對；過度保守的處置不算錯，但沒有必要。",
+    "caseSummary": {
+      "title": "新租約押金與房租（正常）",
+      "overview": "客戶是剛搬到台北的上班族，匯款給房東作為新租約的押金與第一個月房租，帶有租賃契約可核對。",
+      "truth": [
+        "客戶自己決定租屋並與房東簽約，沒有別人在指示。",
+        "用途是兩個月押金加第一個月房租，共四萬二千元。",
+        "租約上的房東、帳號、金額與要匯的帳戶相符。"
+      ]
+    },
+    "decisions": {
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C07_DOCS"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已取得可核對的資料，金額、收款人與用途對得起來，繼續核對是合理的下一步。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C07_INITIATOR",
+              "C07_PURPOSE",
+              "C07_PAYEE"
+            ]
+          },
+          "level": "weak",
+          "explain": "客戶說法一致，但目前都只是自述，還沒有取得佐證；繼續核對之前，建議先請客戶出示資料。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前幾乎沒有取得資訊，也沒有佐證，直接繼續核對的依據不足；先補問再決定。"
+        }
+      ],
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C07_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，暫停補查偏保守，但不算錯；資料齊備時也可以直接繼續核對。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前還沒有取得足夠資訊與佐證，先暫停並補查是合理處置。下一步可請客戶出示可核對的資料。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C07_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得可核對的佐證，升級給主管偏保守，非必要；有疑慮時仍可接受。"
+        },
+        {
+          "level": "acceptable",
+          "explain": "目前資訊還不足，請主管協助可以接受；不過先補問、請客戶出示資料，通常更有效率。"
+        }
+      ]
+    }
+  }
+}

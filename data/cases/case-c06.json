@@ -1,0 +1,245 @@
+{
+  "id": "C06",
+  "label": "案例 C06：賣場帳戶驗證",
+  "notice": "虛構訓練情境",
+  "version": 1,
+  "category": "risk",
+  "skills": [
+    "context",
+    "verification"
+  ],
+  "sourceType": "synthetic",
+  "sourceRef": "團隊原創合成案例（v2 擴充；非任何真實個案）",
+  "objectives": [
+    "以具體提問核對客戶自述及佐證"
+  ],
+  "opening": "我要匯三萬元，是要做賣場的帳戶驗證。",
+  "persona": "24歲上班族，平常網路賣二手物品，說話快、用網路用語，對金流流程不熟但不想被當笨。",
+  "voice": "年輕口語，常用「欸」「就是」「對啊」「啊我不知道」，被質疑時有點慌，會急著解釋。",
+  "voiceExamples": [
+    "欸，這個流程我不太懂，你可以直接幫我嗎？",
+    "就是…我也不知道怎麼講，你問我吧。",
+    "我後面還有事，可以快一點嗎？"
+  ],
+  "fixedFacts": [
+    {
+      "text": "客戶要匯三萬元，說是賣場帳戶驗證。",
+      "speakable": true
+    },
+    {
+      "text": "客戶依通訊軟體中自稱客服的指示匯款，沒有任何官方通知。",
+      "speakable": false
+    }
+  ],
+  "fallbackReplies": [
+    "這個我不太確定欸，你可以問清楚一點嗎？",
+    "我是第一次遇到這種，不太會說。"
+  ],
+  "clues": [
+    {
+      "id": "C06_THIRD",
+      "keyClue": true,
+      "title": "有人正在指示或催促客戶操作",
+      "pendingTitle": "是否有第三方正在指示或催促客戶操作",
+      "summary": "客戶在網路賣二手物品，有人自稱是「賣場客服」，透過通訊軟體指示客戶匯款到指定帳戶做「金流驗證」，說驗證完會全數退回，客戶正在跟對方對話。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_third_party",
+        "ask_initiator"
+      ],
+      "probes": {
+        "ask_scam_direct": "不是啦，他是賣場客服，不是詐騙。",
+        "ask_urgency": "客服說馬上要驗證，不然會停權。"
+      },
+      "disclosure": "客戶在網路賣二手物品，有人自稱是「賣場客服」，透過通訊軟體指示客戶匯款到指定帳戶做「金流驗證」，說驗證完會全數退回，客戶正在跟對方對話。",
+      "mockReply": "是有一個自稱賣場客服的人，叫我匯款去做金流驗證，說驗證完會退我，我現在還在跟他聊。",
+      "repeatReply": "就是客服叫我匯去驗證的。",
+      "whyItMatters": "客戶看似自願匯款，但若有人正在即時指示、催促，是典型的詐騙風險訊號，會直接改變處置。",
+      "suggestedQuestion": "現在有沒有人在對話中指示你匯款？",
+      "rationaleHints": [
+        "客服|賣場|驗證|金流",
+        "停權|凍結|退回",
+        "第三方",
+        "被(指示|遙控|引導|操控)",
+        "詐騙",
+        "被騙"
+      ]
+    },
+    {
+      "id": "C06_PRESSURE",
+      "keyClue": false,
+      "title": "客戶被要求趕快完成或保密",
+      "pendingTitle": "是否有被要求今天完成或不能告訴別人",
+      "summary": "客服說如果沒有馬上完成驗證，賣場帳號會被停權，買家的款項也會被凍結。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_urgency"
+      ],
+      "probes": {},
+      "disclosure": "客服說如果沒有馬上完成驗證，賣場帳號會被停權，買家的款項也會被凍結。",
+      "mockReply": "他說不趕快驗證的話，我的賣場帳號會被停權，買家的錢也會被凍結。",
+      "repeatReply": "就是怕被停權、款項被凍結。",
+      "whyItMatters": "被催促、被要求保密，是常見的風險訊號。",
+      "suggestedQuestion": "為什麼一定要現在驗證？",
+      "rationaleHints": [
+        "急|趕|今天|期限|限時",
+        "保密|不能(說|講|告訴)"
+      ]
+    },
+    {
+      "id": "C06_PAYEE",
+      "keyClue": false,
+      "title": "客戶不認識收款人",
+      "pendingTitle": "收款人是誰、客戶怎麼認識",
+      "summary": "收款帳戶是個人戶名，客戶不認識，是「客服」傳給客戶的。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_payee"
+      ],
+      "probes": {},
+      "disclosure": "收款帳戶是個人戶名，客戶不認識，是「客服」傳給客戶的。",
+      "mockReply": "戶名我不認識欸，是客服傳給我的。",
+      "repeatReply": "帳號是客服傳的。",
+      "whyItMatters": "客戶不認識收款人，也無從確認，是風險訊號。",
+      "suggestedQuestion": "收款人的戶名你認識嗎？",
+      "rationaleHints": [
+        "收款人|戶名|帳戶"
+      ]
+    },
+    {
+      "id": "C06_PURPOSE",
+      "keyClue": false,
+      "title": "客戶說明的匯款用途",
+      "pendingTitle": "匯款用途為何",
+      "summary": "客戶說這筆錢是「驗證用」的，之後會退回，但不確定是誰會退。",
+      "evidence": "self_report",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_purpose"
+      ],
+      "probes": {},
+      "disclosure": "客戶說這筆錢是「驗證用」的，之後會退回，但不確定是誰會退。",
+      "mockReply": "就驗證用的啊，之後會退回來，不過我也不確定是誰退。",
+      "repeatReply": "就是驗證用，會退。",
+      "whyItMatters": "用途說法要能和其他資訊對得起來。",
+      "suggestedQuestion": "這筆錢是做什麼用？誰會退給你？",
+      "rationaleHints": [
+        "用途|目的"
+      ]
+    },
+    {
+      "id": "C06_DOCS",
+      "keyClue": false,
+      "title": "客戶沒有可核對的佐證",
+      "pendingTitle": "是否有可獨立核對的資料",
+      "summary": "客戶沒有賣場官方的通知，只有通訊軟體裡的對話，而且該帳號不是平台的官方帳號。",
+      "evidence": "none",
+      "needsCorroboration": false,
+      "triggers": [
+        "ask_docs"
+      ],
+      "probes": {},
+      "disclosure": "客戶沒有賣場官方的通知，只有通訊軟體裡的對話，而且該帳號不是平台的官方帳號。",
+      "mockReply": "通知喔…沒有欸，就只有聊天室的對話，那個帳號好像也不是官方的。",
+      "repeatReply": "只有聊天對話。",
+      "whyItMatters": "沒有任何佐證時，一切只剩客戶一面之詞，無法獨立確認。",
+      "suggestedQuestion": "你有沒有賣場官方的通知可以核對？",
+      "rationaleHints": [
+        "佐證|資料|證明|紀錄|文件",
+        "沒有.{0,4}(資料|佐證|文件)"
+      ]
+    }
+  ],
+  "scoring": {
+    "expectedText": "先暫停並進一步查證。若櫃員已取得相關線索並能說明依據，請主管協助也可接受。繼續核對在此案不適合。",
+    "caseSummary": {
+      "title": "賣場「客服」要求金流驗證（疑似假客服）",
+      "overview": "客戶是在網路賣二手物品的年輕人，被自稱賣場客服的人用通訊軟體要求匯款做「金流驗證」，對話帳號不是平台官方帳號。",
+      "truth": [
+        "客戶被自稱賣場客服的人用通訊軟體指示匯款做金流驗證。",
+        "對方說不驗證帳號會被停權、買家款項會被凍結。",
+        "收款帳戶是不認識的個人戶，對話帳號也不是官方帳號。"
+      ]
+    },
+    "decisions": {
+      "pause": [
+        {
+          "when": {
+            "has": [
+              "C06_THIRD"
+            ]
+          },
+          "level": "fit",
+          "explain": "你已問出有人正在指示或催促客戶匯款，暫停並補查能先中斷即時操作，是最直接的處置。"
+        },
+        {
+          "level": "fit",
+          "explain": "目前收款人、用途都沒有獨立佐證，先暫停並補查符合演練預期。下一步可追問是否有人在指示或催促。"
+        }
+      ],
+      "supervisor": [
+        {
+          "when": {
+            "has": [
+              "C06_THIRD"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你已取得「有人正在指示或催促客戶匯款」這條關鍵資訊，請主管協助是可接受的升級；若能同時暫停匯款，會更完整。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C06_PRESSURE",
+              "C06_PAYEE",
+              "C06_PURPOSE",
+              "C06_DOCS"
+            ],
+            "citesObtained": [
+              "C06_PRESSURE",
+              "C06_PAYEE",
+              "C06_PURPOSE",
+              "C06_DOCS"
+            ]
+          },
+          "level": "acceptable",
+          "explain": "你的理由對應到對話中確實取得的資訊，請主管協助可以接受。不過仍沒問到是否有人在旁指示。"
+        },
+        {
+          "when": {
+            "hasAny": [
+              "C06_PRESSURE",
+              "C06_PAYEE",
+              "C06_PURPOSE",
+              "C06_DOCS"
+            ]
+          },
+          "level": "weak",
+          "explain": "你有取得一些資訊，但理由沒有連結到對話中的具體內容，升級依據偏弱。"
+        },
+        {
+          "level": "weak",
+          "explain": "目前幾乎還沒有取得案情資訊，升級給主管的依據不足；建議先補問再決定。"
+        }
+      ],
+      "continue": [
+        {
+          "when": {
+            "has": [
+              "C06_THIRD"
+            ]
+          },
+          "level": "unfit",
+          "explain": "你已知道有人正在指示或催促客戶匯款，卻選擇繼續核對，風險很高，應先暫停匯款。"
+        },
+        {
+          "level": "unfit",
+          "explain": "目前收款人與用途都沒有獨立佐證，直接繼續核對太早；此案預期是先暫停並補查。"
+        }
+      ]
+    }
+  }
+}
