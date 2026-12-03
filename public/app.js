@@ -129,7 +129,10 @@
   }
 
   // ───────── 客戶語言與語音 ─────────
-  const LANGS = { zh: '國語', en: 'English', tw: '台語' };
+  // 目前只開放國語與 English；台語先隱藏（後端與既有紀錄仍支援，之後要開只要把 tw 加回 LANGS）
+  const LANGS = { zh: '國語', en: 'English' };
+  const LANG_LABEL = { zh: '國語', en: 'English', tw: '台語' };
+  const PERSONAS = [['calm', '沉穩'], ['hurried', '趕時間'], ['nervous', '緊張']];
   const speech = window.shieldSpeech || { canSpeak: false, canListen: false, speakable: () => false, speak() {}, stop() {}, listen: () => null, hasVoice: () => false };
   const getLang = () => { const v = localStorage.getItem('drill.lang'); return LANGS[v] ? v : 'zh'; };
   const autoSpeakOn = () => localStorage.getItem('drill.tts') === '1';
@@ -144,7 +147,7 @@
     return h('button', {
       class: 'speak-btn', type: 'button', title: '朗讀這句話', 'aria-label': '朗讀這句話',
       onclick: () => {
-        if (!speech.hasVoice(lang)) toast(`這台裝置找不到${LANGS[lang]}語音，可能沒有聲音，請改用文字閱讀。`);
+        if (!speech.hasVoice(lang)) toast(`這台裝置找不到${LANG_LABEL[lang]}語音，可能沒有聲音，請改用文字閱讀。`);
         speech.speak(text, lang, mood);
       },
     }, '🔊');
@@ -158,7 +161,7 @@
     }
     return h('div', { class: 'bubble' },
       h('div', { class: 'say' }, speechNodes(reply), ' ', speakBtn(reply, 'zh', mood)),
-      lang && lang !== 'zh' ? h('div', { class: 'subtitle' }, `（這句暫時沒有${LANGS[lang]}版本，先用國語顯示）`) : null);
+      lang && lang !== 'zh' ? h('div', { class: 'subtitle' }, `（這句暫時沒有${LANG_LABEL[lang]}版本，先用國語顯示）`) : null);
   }
   // 朗讀客戶剛說的這一句（外語版優先；台語沒有語音就不念）
   function speakTurn(t, mood) {
@@ -447,14 +450,14 @@
     if (seq !== routeSeq) return;
     clear($app);
     const persona = h('select', { id: 'persona-select' },
-      [['calm', '沉穩'], ['hurried', '趕時間'], ['nervous', '緊張']].map(([value, label]) => h('option', { value }, label)));
+      PERSONAS.map(([value, label]) => h('option', { value }, label)));
     const langSel = h('select', { id: 'lang-select', onchange: () => localStorage.setItem('drill.lang', langSel.value) },
       Object.entries(LANGS).map(([value, label]) => h('option', { value, selected: value === getLang() ? true : null }, label)));
     const card = (c, tag) => h('button', { class: 'case-card', type: 'button', onclick: () => startCase(c.id, persona.value, null, true) },
       h('div', { class: 'tag' }, tag || `合成情境 · v${c.version}`),
       h('strong', null, c.label),
-      (c.langs || []).length > 1
-        ? h('div', { class: 'langs' }, c.langs.filter((l) => l !== 'zh').map((l) => h('span', { class: 'chip lang' }, l === 'en' ? 'EN' : '台語')))
+      (c.langs || []).includes('en')
+        ? h('div', { class: 'langs' }, c.langs.filter((l) => l === 'en').map(() => h('span', { class: 'chip lang' }, 'EN')))
         : null,
       h('span', { class: 'go' }, '開始演練 →'));
     const byId = new Map(cases.map((c) => [c.id, c]));
@@ -488,9 +491,9 @@
       intel ? feedPanel(intel, persona) : null,
       h('div', { class: 'exercise-head' }, h('h2', null, '選擇訓練案例'),
         h('div', { class: 'exercise-opts' },
-          h('label', { for: 'persona-select' }, '客戶風格', persona),
+          h('label', { for: 'persona-select' }, '客戶狀態', persona),
           h('label', { for: 'lang-select' }, '客戶語言', langSel))),
-      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一組都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。客戶說英文或台語時，畫面會附中文翻譯字幕；英文可以朗讀，台語只顯示文字（瀏覽器沒有台語語音，用字僅供參考）。'),
+      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一組都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。客戶說英文時，畫面會附中文翻譯字幕，也可以朗讀。開始後，上方的下拉選單還能隨時換題型、客戶狀態與語言。'),
       freshSection,
       intel ? sections : grid(cases),
       intel && others.length ? h('details', { class: 'case-more' }, h('summary', null, `更多情境（${others.length}）`), grid(others)) : null,
@@ -499,7 +502,7 @@
         h('div', { class: 'steps' },
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '💬'), h('b', null, '自然地發問'), h('p', null, '像平常臨櫃一樣用口語問：匯款的對象、原因、背景，還有手邊有什麼資料可以核對。')),
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '📊'), h('b', null, '看證據儀表'), h('p', null, '右側會記錄你取得的資訊，標示是「客戶自述」、「有佐證可核對」，還是「客戶表示無佐證」。')),
-          h('div', { class: 'step' }, h('div', { class: 'ico' }, '⏱️'), h('b', null, '留意櫃台壓力'), h('p', null, '後方排隊會越來越長，客戶的耐心會下降；問得模糊或重複，耐心掉得更快。')),
+          h('div', { class: 'step' }, h('div', { class: 'ico' }, '⏱️'), h('b', null, '留意櫃台壓力'), h('p', null, '後方排隊會越來越長，客戶的耐心會下降（每問一句約 −6）；問得模糊或重複，掉得更快。完成得越快，最後分數越高（最多 +10）。')),
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '⚖️'), h('b', null, '做出判斷'), h('p', null, '覺得足夠就提交處置並寫一句理由。結案後揭曉案情，給你星等與徽章。'))),
         h('div', { class: 'actions3' },
           h('div', null, h('b', null, '繼續核對'), '資訊足夠，進行後續核對與匯款作業。'),
@@ -622,6 +625,39 @@
         h('span', { class: 'no_evidence' }, h('i'), `無佐證 ${c.no_evidence}`)));
   }
 
+  const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  // 分數算式：判斷＋徽章＋速度
+  const scoreFormula = (ev) => `判斷 ${ev.scoreBase} 分${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}${ev.scoreSpeed ? ` ＋ 速度 ${ev.scoreSpeed}` : ''}`;
+  function speedNote(ev) {
+    const sp = ev.speed;
+    if (!sp || sp.seconds === null) return '這次沒有計時資料';
+    const t = `作答時間 ${mmss(sp.seconds)}`;
+    if (sp.eligible) return `${t}，速度分 +${sp.bonus}（越快越高，最多 +${sp.max}）`;
+    if (sp.reason === 'fewturns') return `${t}；至少問 ${sp.minTurns} 輪才計速度分`;
+    return `${t}；處置要到位（穩健以上）才計速度分`;
+  }
+  // 作答計時：只是畫面上的跳動時鐘，正式秒數以伺服器紀錄為準（不含系統回覆等待）
+  let timerId = null;
+  function timerCell(s) {
+    const t = s.timer;
+    if (!t || s.status !== 'active') return null;
+    const offset = t.now - Date.now(); // 伺服器與瀏覽器時鐘的差
+    const clock = h('b', null, '0:00');
+    const note = h('span', { class: 'muted small' });
+    const tick = () => {
+      if (!clock.isConnected) { clearInterval(timerId); timerId = null; return; }
+      const sec = Math.max(0, Math.round((Date.now() + offset - t.startedAt) / 1000));
+      clock.textContent = mmss(sec);
+      const bonus = Math.round(t.maxBonus * Math.min(1, Math.max(0, (t.slowSec - sec) / (t.slowSec - t.fastSec))));
+      note.textContent = `速度分約 +${bonus}`;
+    };
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(tick, 1000);
+    queueMicrotask(tick);
+    return h('div', { class: 'cell', title: `越快完成，最後分數越高（最多 +${t.maxBonus}）。只計你自己思考與輸入的時間；處置到位且至少問 3 輪才計。` },
+      h('span', { class: 'lab' }, '⏱ 作答時間'), clock, note);
+  }
+
   function stripEl(s) {
     const p = s.pressure || { patience: 100, queue: 1 };
     const level = p.patience < 35 ? 'bad' : p.patience < 60 ? 'warn' : '';
@@ -631,7 +667,74 @@
       h('div', { class: 'cell' }, h('span', { class: 'lab' }, '客戶耐心'),
         h('div', { class: `pbar ${level}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(p.patience), 'aria-label': '客戶耐心' },
           h('i', { style: `width:${p.patience}%` })), h('b', null, `${p.patience}%`)),
-      h('div', { class: 'cell' }, h('span', { class: 'lab' }, '對話'), h('b', null, `${s.turns.length} / ${s.maxTurns} 輪`)));
+      h('div', { class: 'cell' }, h('span', { class: 'lab' }, '對話'), h('b', null, `${s.turns.length} / ${s.maxTurns} 輪`)),
+      timerCell(s));
+  }
+
+  // 演練中的設定列：題型／客戶狀態／客戶語言（下拉選單）。案例、客戶狀態與語言都是一場開始時就定好的，
+  // 所以換設定＝用新設定重新開一場（有對話時先確認）。重練分支與教材任務的設定固定，不顯示。
+  let casesCache = null;
+  const loadCases = () => { casesCache = casesCache || Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]); casesCache.catch(() => { casesCache = null; }); return casesCache; };
+  function drillOptions(s) {
+    if (s.status !== 'active' || s.branchOf || s.taskId) return null;
+    const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型' }, h('option', { value: s.caseId }, s.caseLabel));
+    const personaSel = h('select', { id: 'opt-persona', 'aria-label': '客戶狀態' },
+      PERSONAS.map(([v, l]) => h('option', { value: v, selected: v === s.personaKey ? true : null }, l)));
+    const langEntries = [...Object.entries(LANGS), ...(LANGS[s.lang] ? [] : [[s.lang, `${LANG_LABEL[s.lang] || s.lang}（這一場）`]])];
+    const langSel = h('select', { id: 'opt-lang', 'aria-label': '客戶語言' },
+      langEntries.map(([v, l]) => h('option', { value: v, selected: v === s.lang ? true : null }, l)));
+    const all = [caseSel, personaSel, langSel];
+    let caseList = [];
+    let busy = false;
+    const revert = () => { caseSel.value = s.caseId; personaSel.value = s.personaKey; langSel.value = s.lang; syncLang(); };
+    // 這個題型目前沒有的語言（沒連上 AI 時，英文只有部分題型有）→ 反灰並註明
+    function syncLang() {
+      const c = caseList.find((x) => x.id === caseSel.value);
+      for (const o of langSel.options) {
+        const base = LANG_LABEL[o.value] || o.value;
+        const missing = Boolean(c) && o.value !== s.lang && !(c.langs || ['zh']).includes(o.value);
+        o.disabled = missing; o.textContent = missing ? `${base}（此題需連上 AI）` : (o.value === s.lang && !LANGS[s.lang] ? `${base}（這一場）` : base);
+      }
+    }
+    loadCases().then(([cases, intel]) => {
+      caseList = cases;
+      const byId = new Map(cases.map((c) => [c.id, c]));
+      const opt = (c) => h('option', { value: c.id, selected: c.id === s.caseId ? true : null }, c.label);
+      const used = new Set(); const groups = [];
+      for (const g of (intel ? intel.groups : [])) {
+        const list = g.caseIds.map((id) => byId.get(id)).filter(Boolean);
+        if (!list.length) continue;
+        list.forEach((c) => used.add(c.id));
+        groups.push(h('optgroup', { label: g.title }, list.map(opt)));
+      }
+      const rest = cases.filter((c) => !used.has(c.id));
+      if (rest.length) groups.push(h('optgroup', { label: intel ? '其他情境' : '情境' }, rest.map(opt)));
+      if (!byId.has(s.caseId)) groups.unshift(h('option', { value: s.caseId, selected: true }, s.caseLabel));
+      caseSel.replaceChildren(...groups);
+      caseSel.value = s.caseId;
+      syncLang();
+    }).catch(() => { /* 取不到題型清單時，下拉只顯示目前這一題 */ });
+    async function apply() {
+      if (busy) return;
+      const next = { caseId: caseSel.value, persona: personaSel.value, lang: langSel.value };
+      const c = caseList.find((x) => x.id === next.caseId);
+      if (c && !(c.langs || ['zh']).includes(next.lang)) { next.lang = 'zh'; toast(`「${c.label}」目前沒有${LANG_LABEL[langSel.value]}版本，改用國語。`); }
+      if (next.caseId === s.caseId && next.persona === s.personaKey && next.lang === s.lang) { syncLang(); return; }
+      if (s.turns.length > 0 && !confirm('更換設定會用新設定重新開始這一場，目前的對話會被清除。確定嗎？')) { revert(); return; }
+      busy = true; all.forEach((x) => { x.disabled = true; });
+      try {
+        localStorage.setItem('drill.lang', next.lang);
+        await startCase(next.caseId, next.persona, null, true);
+        if (localStorage.getItem(LS_KEY) !== s.id) { api(`/sessions/${s.id}`, { method: 'DELETE' }).catch(() => {}); return; } // 新的一場已開好，清掉舊的
+        revert(); // 沒開成功：留在這一場
+      } finally { busy = false; all.forEach((x) => { x.disabled = false; }); }
+    }
+    all.forEach((x) => x.addEventListener('change', apply));
+    caseSel.addEventListener('change', syncLang);
+    const el = h('div', { class: 'drill-opts', role: 'group', 'aria-label': '演練設定' },
+      h('label', null, '題型', caseSel), h('label', null, '客戶狀態', personaSel), h('label', null, '客戶語言', langSel));
+    el.setBusy = (b) => { all.forEach((x) => { x.disabled = b || busy; }); };
+    return el;
   }
 
   // 上一次畫的對話：同一場、輪數只多一輪 → 視為增量重畫，只讓新東西動
@@ -644,6 +747,7 @@
     const p = s.pressure || { mood: 'calm', moodLabel: '平靜', queue: 1, ticket: 21 };
     const scene = sceneEl({ mood: p.mood, queue: p.queue, ticket: p.ticket });
     const moodTag = h('span', { class: `mood-tag ${p.mood}` }, `客戶看起來：${p.moodLabel}`);
+    const opts = drillOptions(s);
 
     const log = h('div', { class: 'chat-log', id: 'chat-log', role: 'log', 'aria-label': '對話紀錄' });
     log.append(openingEl(s));
@@ -714,7 +818,7 @@
       if (!text) { toast('請先輸入問題。'); input.focus(); return; }
       if (lastRequest?.text !== text) lastRequest = { text, clientMessageId: globalThis.crypto.randomUUID() };
       stopMic(); speech.stop();
-      sendBtn.disabled = true; input.disabled = true;
+      sendBtn.disabled = true; input.disabled = true; if (opts) opts.setBusy(true);
       log.append(msgEl('teller', { id: 'pending-q', who: h('div', { class: 'who' }, '你（櫃員）'), bubble: h('div', { class: 'bubble' }, text) }));
       const waitLabel = h('span', { class: 'tl' }, '客戶思考中…');
       log.append(msgEl('customer', {
@@ -747,7 +851,7 @@
         scene.innerHTML = sceneSvg({ mood: p.mood, queue: p.queue, ticket: p.ticket });
         moodTag.className = `mood-tag ${p.mood}`;
         moodTag.textContent = `客戶看起來：${p.moodLabel}`;
-        sendBtn.disabled = false; input.disabled = false; input.focus();
+        sendBtn.disabled = false; input.disabled = false; if (opts) opts.setBusy(false); input.focus();
       }
     }
     form.addEventListener('submit', (e) => { e.preventDefault(); submitQuestion(); });
@@ -758,9 +862,10 @@
     const chatCard = h('section', { class: 'card chat-card', 'aria-label': '與客戶對話' },
       h('div', { class: 'scene-wrap' }, scene, moodTag),
       stripEl(s),
+      opts,
       h('div', { class: 'chat-head' },
         h('strong', null, `${s.caseLabel}${s.branchOf ? '・重練分支' : ''}`),
-        h('span', { class: 'muted small' }, `v${s.caseVersion} · 客戶風格 ${s.persona}`),
+        h('span', { class: 'muted small' }, `v${s.caseVersion} · 客戶狀態 ${s.persona}`),
         s.lang !== 'zh' ? h('span', { class: 'chip kind' }, s.lang === 'en' ? 'English・附中文翻譯' : '台語・附中文翻譯，用字僅供參考') : null),
       s.introduction && h('p', { class: 'chat-context' }, s.introduction),
       log, form);
@@ -899,7 +1004,7 @@
     text(ev.rank, W / 2, 510, 72, '#f5a524');
     text(String(ev.score), W / 2 - 40, 730, 230, '#ffffff', '800');
     text('分', W / 2 + 150, 730, 56, '#a9c0cf', '600', 'left');
-    text(`判斷 ${ev.scoreBase} 分${ev.scoreBonus ? `＋徽章 ${ev.scoreBonus} 分` : ''}`, W / 2, 800, 32, '#a9c0cf', '500');
+    text(scoreFormula(ev), W / 2, 800, 32, '#a9c0cf', '500');
     text(`處置：${fb.decision.label}`, W / 2, 890, 44, '#ffffff');
     const badges = ev.badges.slice(0, 8);
     if (badges.length) {
@@ -941,10 +1046,10 @@
       else if (t.vague || t.repeated) count.flag += 1;
       else count.none += 1;
     }
-    // 客戶耐心走勢：與演練中壓力條相同的算法（每問 −3，模糊／重複再各 −8）
+    // 客戶耐心走勢：伺服器逐輪算好的數值（與演練中壓力條同一套規則）
     let patience = 100;
     const pts = tl.map((t) => {
-      patience = Math.max(0, patience - 3 - (t.vague ? 8 : 0) - (t.repeated ? 8 : 0));
+      patience = t.patience;
       const flagged = t.vague || t.repeated;
       return { y: patience, color: flagged ? C.COLOR.warn : C.COLOR.navy, tip: `第 ${t.n} 輪：耐心 ${patience}${t.vague ? '（問得模糊）' : ''}${t.repeated ? '（重複問）' : ''}` };
     });
@@ -971,13 +1076,14 @@
       } catch (e) { radarHost.replaceChildren(h('p', { class: 'muted small' }, e.message)); }
     }
     const root = h('section', { class: 'section result-dash', 'aria-label': '成績圖表' },
-      h('div', { class: 'kpi-row' },
+      h('div', { class: 'kpi-row four' },
         tile(String(tl.length), '提問輪數'),
         tile(keyTotal ? `${keyGot}/${keyTotal}` : '—', '關鍵資訊取得'),
-        tile(tl.length ? String(patience) : '—', '結案時客戶耐心')),
+        tile(tl.length ? String(patience) : '—', '結案時客戶耐心'),
+        tile(ev.speed && ev.speed.seconds !== null ? mmss(ev.speed.seconds) : '—', '作答時間')),
       h('div', { class: 'dash-grid' },
         dashCard('綜合分數', C.gauge({ value: ev.score, base: ev.scoreBase, color: col, label: '綜合分數' }),
-          `判斷 ${ev.scoreBase}${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}`),
+          scoreFormula(ev)),
         dashCard('資訊取得率', bars.length ? C.hbars({ rows: bars, max: 100, width: 420, labelW: 92, valueW: 64, label: '資訊取得率' })
           : h('p', { class: 'muted small' }, '這個案例沒有可統計的資訊。'), '取得數 / 全部數'),
         dashCard('每輪提問品質', tl.length ? C.stackbar({
@@ -1018,7 +1124,7 @@
         starsEl(ev.stars),
         h('div', { class: 'rank' }, ev.rank),
         h('div', { class: 'score' }, scoreNum, h('small', null, '分')),
-        h('div', { class: 'score-note' }, `判斷 ${ev.scoreBase} 分${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus} 分` : ''}`)),
+        h('div', { class: 'score-note' }, scoreFormula(ev)), h('div', { class: 'score-note' }, speedNote(ev))),
       h('div', null,
         h('h2', { style: 'margin:0 0 10px;color:#fff' }, `獲得徽章 ${ev.badges.length} 枚`),
         ev.badges.length ? h('div', { class: 'badge-row' }, ev.badges.map(badgeEl))

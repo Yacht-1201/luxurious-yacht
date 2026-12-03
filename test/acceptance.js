@@ -365,7 +365,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       const a = await api.start('B');
       assert.deepEqual(a.pressure, { patience: 100, queue: 1, mood: 'calm', moodLabel: '平靜', ticket: 20 });
       const s1 = await api.ask(a.id, '誰提出這筆匯款？');
-      assert.equal(s1.pressure.patience, 97);
+      assert.equal(s1.pressure.patience, 94, '每問一句耐心 −6');
       assert.equal(s1.pressure.ticket, 21);
     });
     await test('壓力：問得太模糊、重複問同一件事，耐心掉得更快；排隊隨輪數增加（上限 6）', async () => {
@@ -373,7 +373,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       await api.ask(a.id, '這筆錢是做什麼用的？');
       const vague = await api.ask(a.id, '怎麼了');
       assert.ok(lastTurn(vague).vague === true);
-      assert.equal(vague.pressure.patience, 100 - 3 - 3 - 8);
+      assert.equal(vague.pressure.patience, 100 - 6 - 6 - 8);
       const rep = await api.ask(a.id, '這筆錢是做什麼用的？');
       assert.ok(lastTurn(rep).repeated === true);
       let cur = rep;
@@ -397,7 +397,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       const fbEarly = await api.call('GET', `/sessions/${a.id}/feedback`);
       assert.notEqual(fbEarly.status, 200, '未結案不應取得回饋');
     });
-    await test('A：問到源頭、要求佐證、精準提問，並暫停 → 3 星「防詐守門員」、徽章加分、100 分封頂', async () => {
+    await test('A：問到源頭、要求佐證、精準提問，並暫停 → 3 星「防詐守門員」、徽章加分（封頂 90）、再加速度分', async () => {
       const a = await api.start('A');
       await api.ask(a.id, '這筆匯款是做什麼用的？');
       await api.ask(a.id, '有什麼資料可以核對？');
@@ -408,9 +408,13 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.equal(ev.stars, 3); assert.equal(ev.rank, '防詐守門員');
       const ids = ev.badges.map((b) => b.id);
       for (const id of ['source', 'proof', 'who_what', 'clean', 'swift', 'sound']) assert.ok(ids.includes(id), `缺徽章 ${id}`);
-      assert.ok(ev.score <= 100 && ev.score === Math.min(100, ev.scoreBase + ev.scoreBonus));
-      assert.equal(ev.scoreBonus, Math.min(ev.badges.length * 4, 100 - ev.scoreBase), '回報的加分是封頂後的實際加分，畫面上的算式才對得上');
-      assert.equal(ev.scoreBase + ev.scoreBonus, ev.score);
+      assert.equal(ev.scoreBonus, Math.min(ev.badges.length * 4, 90 - ev.scoreBase), '徽章加分封頂在 90，留 10 分給速度');
+      assert.equal(ev.scoreSpeed, ev.speed.bonus);
+      assert.equal(ev.scoreBase + ev.scoreBonus, ev.coreScore);
+      assert.equal(ev.score, ev.coreScore + ev.scoreSpeed, '總分＝判斷＋徽章＋速度，畫面上的算式才對得上');
+      assert.ok(ev.score <= 100);
+      assert.ok(ev.speed.eligible && ev.speed.seconds >= 0 && ev.speed.seconds < 30, '測試幾乎沒花時間，速度分拿滿');
+      assert.equal(ev.scoreSpeed, 10);
     });
     await test('B：只問兩題就繼續（沒佐證）→ 1 星；有「問到源頭」徽章但沒有「要求佐證」', async () => {
       const b = await api.start('B');

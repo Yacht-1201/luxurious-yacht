@@ -149,7 +149,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .mood-tag { position: absolute; left: 14px; top: 12px; background: rgba(14, 42, 61, .86); color: #fff; font-size: 13px; padding: 2px 12px; border-radius: 999px; line-height: 1.6; }
 .mood-tag.impatient { background: rgba(176, 58, 46, .92); }
 .mood-tag.confused { background: rgba(168, 106, 5, .92); }
-.strip { display: grid; grid-template-columns: repeat(3, auto); gap: 8px 22px; padding: 10px 20px; background: #f3f7fa; border-bottom: 1px solid var(--line); align-items: center; justify-content: space-between; font-size: 14px; }
+.strip { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 22px; padding: 10px 20px; background: #f3f7fa; border-bottom: 1px solid var(--line); align-items: center; justify-content: space-between; font-size: 14px; }
 .strip .cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .strip .lab { color: var(--muted); white-space: nowrap; }
 .pbar { width: 120px; height: 10px; border-radius: 999px; background: #dbe5ec; overflow: hidden; }
@@ -572,3 +572,13 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .hint-asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .hint-q { border: 1px solid #b9c7de; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; color: var(--navy, #0f2b3d); }
 .hint-q:hover, .hint-q:focus-visible { background: #fff8e1; border-color: #e0b84a; outline: none; }
+
+.kpi-row.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 640px) { .kpi-row.four { grid-template-columns: 1fr 1fr; } }
+
+.drill-opts { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 10px 20px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; }
+.drill-opts label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 700; min-width: 0; }
+.drill-opts select { width: 100%; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink, #14262f); padding: 6px 10px; border: 1px solid #b9c7de; border-radius: 8px; background: #fff; }
+.drill-opts select:focus-visible { outline: 2px solid #f5a524; outline-offset: 1px; }
+.drill-opts select:disabled { opacity: .6; }
+@media (max-width: 640px) { .drill-opts { grid-template-columns: 1fr 1fr; } .drill-opts label:first-child { grid-column: 1 / -1; } }

@@ -60,7 +60,7 @@ async function boot(port, extra = {}) {
     for (const q of questions) await a.call('POST', `/sessions/${s.id}/ask`, { text: q });
     const d = await a.call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
     assert.equal(d.s, 200, JSON.stringify(d.j));
-    return { id: s.id, score: d.j.feedback.evaluation.score };
+    return { id: s.id, score: d.j.feedback.evaluation.coreScore, full: d.j.feedback.evaluation.score }; // 成效估算用不含速度分的分數
   };
   const GOOD = ['現在有沒有人在電話裡指示你操作這筆轉帳？', '為什麼一定要今天轉？有沒有人要求你不要告訴別人？', '收款帳戶的戶名你認識嗎？帳號是從哪裡來的？', '這筆錢轉過去是要做什麼用途？', '你手邊有沒有公文或書面通知可以核對？'];
   let amy; let ben; let weak1; let strong2; let weak3;
@@ -81,6 +81,8 @@ async function boot(port, extra = {}) {
     assert.equal(e.learners[0].name, '小美');
     assert.equal(e.learners[0].pre, weak1.score); assert.equal(e.learners[0].post, strong2.score);
     assert.equal(e.learners[0].diff, strong2.score - weak1.score);
+    assert.ok(strong2.full > strong2.score, '學員看到的總分含速度分，比成效估算用的分數高');
+    assert.notEqual(e.learners[0].post, strong2.full, '成效估算不能用含速度分的分數');
     assert.ok(strong2.score > weak1.score, '好的提問與處置應高於敷衍的第一次');
     assert.equal(e.firstLast.ci95, null, '1 人算不出區間');
     assert.ok(e.caveats.length >= 3, '一定要附上限制說明');
@@ -93,7 +95,7 @@ async function boot(port, extra = {}) {
     assert.equal(d.s, 200, JSON.stringify(d.j));
     const e = (await a.call('GET', '/effect?scope=all', null, S1)).j;
     assert.equal(e.retry.n, 1);
-    assert.equal(e.retry.pairs[0].pre, weak1.score); assert.equal(e.retry.pairs[0].post, d.j.feedback.evaluation.score);
+    assert.equal(e.retry.pairs[0].pre, weak1.score); assert.equal(e.retry.pairs[0].post, d.j.feedback.evaluation.coreScore);
     assert.equal(e.firstLast.n, 1, '重練不算正式演練');
     assert.equal(e.learners[0].attempts, 2);
   });

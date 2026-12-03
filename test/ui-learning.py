@@ -47,7 +47,7 @@ def case_card(page, name):
 
 def open_case(page, name, persona="calm"):
     navigate(page, "情境演練")
-    page.get_by_label("客戶風格").select_option(persona)
+    page.get_by_label("客戶狀態").select_option(persona)
     case_card(page, name).click()
     expect(page.locator("#q-input")).to_be_enabled()
 
