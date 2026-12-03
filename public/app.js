@@ -116,6 +116,18 @@
     guarded: '超出演練範圍',
   };
 
+  // 這一輪實際走了什麼：失敗時講清楚是哪一階段、為什麼，不要只說「改用規則模擬」
+  function engineTag(t) {
+    const st = t.stages;
+    if (t.engine === 'mock-fallback' && st) {
+      const parts = [];
+      if (st.semantic && st.semantic.engine === 'mock-fallback') parts.push(`語意辨識失敗${st.semantic.error ? `（${st.semantic.error}）` : ''}，改用規則`);
+      if (st.reply && st.reply.engine === 'mock-fallback') parts.push(`客戶台詞生成失敗${st.reply.error ? `（${st.reply.error}）` : ''}，改用預寫台詞`);
+      if (parts.length) return parts.join('；');
+    }
+    return ENGINE_TAG[t.engine] || null;
+  }
+
   // ───────── 客戶語言與語音 ─────────
   const LANGS = { zh: '國語', en: 'English', tw: '台語' };
   const speech = window.shieldSpeech || { canSpeak: false, canListen: false, speakable: () => false, speak() {}, stop() {}, listen: () => null, hasVoice: () => false };
@@ -551,16 +563,43 @@
       }),
       msgEl('customer', {
         id: `reply-${t.id}`, inherited: t.inherited,
-        who: h('div', { class: 'who' }, '客戶', ENGINE_TAG[t.engine] ? h('span', { class: 'chip engine' }, ENGINE_TAG[t.engine]) : null),
+        who: h('div', { class: 'who' }, '客戶', engineTag(t) ? h('span', { class: 'chip engine' }, engineTag(t)) : null),
         bubble: customerBubble(t.reply, t.foreign, t.lang, mood),
         extra: [
           t.gained.length ? h('div', { class: `gain${isNew ? ' new' : ''}` }, h('span', { class: 'muted' }, '本輪新取得：'),
             t.gained.map((g) => h('span', { class: `chip ${g.key ? 'key' : 'kind'}` }, `${g.key ? '★ ' : ''}${g.title}`))) : null,
+          t.nudge ? h('div', { class: 'nudge' }, h('span', { class: 'nudge-ico' }, '💡'),
+            h('span', null, t.mode === 'clarify' ? '這句話比較模糊，客戶不知道你要問什麼。' : '這句話問到的事，客戶沒辦法回答。', ' 還沒問到的方向：', h('b', null, t.nudge.topic), '。可以試著問：', h('q', null, t.nudge.ask))) : null,
           withFork ? h('div', { class: 'turn-actions' },
             h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => onFork(t) }, '↩ 從這一輪重問')) : null,
         ],
       }));
     return frag;
+  }
+
+  // 「不知道怎麼問？」：直接列出這個案例「還沒問到的方向」，每個方向附幾句可以直接用的問法（點一下放進輸入框）。
+  // 內容來自尚未取得的項目與各案通用的問法，不含案情事實；看提示不影響評分。
+  function hintBox(s, input) {
+    const hints = s.hints;
+    const stale = !Array.isArray(hints); // 伺服器是舊版（沒重啟）
+    const SHOW = 3;
+    const body = h('div', { class: 'hint-list' });
+    let all = false;
+    function paint() {
+      const list = all ? hints : hints.slice(0, SHOW);
+      body.replaceChildren(...list.map((x, i) => h('div', { class: 'hint-item' },
+        h('div', { class: 'hint-topic' }, h('b', null, `${i + 1}. ${x.topic}`)),
+        h('div', { class: 'hint-asks' }, (x.asks && x.asks.length ? x.asks : [x.ask]).map((q) =>
+          h('button', { class: 'hint-q', type: 'button', title: '點一下放進輸入框', onclick: () => { input.value = q; input.focus(); } }, q))))),
+      hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null);
+    }
+    if (!stale) paint();
+    return h('details', { class: 'hint-box', open: !stale && hints.length ? true : null },
+      h('summary', null, '不知道怎麼問？看這些還沒問到的方向'),
+      stale ? h('p', { class: 'banner mock' }, '提示需要新版伺服器：請在終端機按 Ctrl+C 後重新執行 npm start。')
+        : hints.length ? h('p', { class: 'muted small' }, '點下面任一句，會放進輸入框，你可以直接送出或改成自己的說法。每次只問一件事。')
+          : h('p', { class: 'muted small' }, '這個案例的方向你都問過了，可以提交判斷了。'),
+      body);
   }
 
   function openingEl(s) {
@@ -662,9 +701,7 @@
       input,
       voiceBar,
       h('div', { class: 'composer-row' },
-        h('details', { class: 'hint-box' },
-          h('summary', null, '不知道怎麼問？'),
-          h('p', null, '像平常臨櫃一樣自然地問就可以。一次問一件事，客戶會回答得比較清楚；如果問得太模糊，客戶會請你說具體一點；重複問同一件事，客戶會不耐煩。')),
+        hintBox(s, input),
         h('span', null, counter, ' ', sendBtn)));
     const prefill = sessionStorage.getItem(`prefill.${s.id}`);
     if (prefill) { input.value = prefill; sessionStorage.removeItem(`prefill.${s.id}`); }
@@ -784,11 +821,13 @@
         ' 系統以關鍵字規則辨識你的問法，客戶回覆是預先寫好的台詞，用來先走完流程。',
         status.note ? ` ${status.note}` : ' 設定 BEDROCK_MODEL_ID 與 AWS_REGION（或 ANTHROPIC_API_KEY）後才會接通模型。'));
     } else if (status && status.mode === 'bedrock' && status.degraded) {
-      banners.push(h('div', { class: 'banner mock' }, h('strong', null, `Bedrock 剛才呼叫失敗（${status.errorName}），目前實際使用規則模擬。`),
-        ' 每一輪的標籤會寫明是 Bedrock 還是規則模擬；Bedrock 恢復後會自動切回。'));
+      banners.push(h('div', { class: 'banner mock' }, h('strong', null, `${status.label}。`),
+        ' 每一輪的標籤會寫明哪一階段用了 Bedrock、哪一階段改用規則；Bedrock 恢復後會自動切回。'));
     } else if (status && status.mode === 'bedrock') {
-      banners.push(h('div', { class: 'banner bedrock' }, h('strong', null, `Amazon Bedrock（${status.model}）負責辨識你的問法。`),
-        ' 要揭露哪些線索由程式依案例規則決定，客戶的台詞是案例預先寫好的，不是模型生成。'));
+      banners.push(h('div', { class: 'banner bedrock' }, h('strong', null, `Amazon Bedrock（${status.model}）負責辨識你的問法${status.replyGeneration ? '，並生成客戶台詞' : ''}。`),
+        status.replyGeneration
+          ? ' 要揭露哪些線索由程式依案例規則決定；客戶台詞由模型只根據「允許揭露的事實」生成，沒有事實可回答或檢查不過時，會退回預寫台詞並在該輪標示。'
+          : ' 要揭露哪些線索由程式依案例規則決定，客戶的台詞是案例預先寫好的，不是模型生成。'));
     }
     if (s.branchOf) {
       banners.push(h('div', { class: 'banner branch' },
@@ -1133,7 +1172,7 @@
       h('div', { class: 'n' }, `第 ${t.n} 輪`),
       h('div', null, h('b', null, '問：'), t.teller),
       h('div', { style: 'margin-top:4px' }, h('b', null, '客戶：'), t.reply),
-      ENGINE_TAG[t.engine] ? h('div', { class: 'muted small' }, ENGINE_TAG[t.engine]) : null,
+      engineTag(t) ? h('div', { class: 'muted small' }, engineTag(t)) : null,
       t.gained.length ? h('div', { class: 'gain' }, t.gained.map((g) => h('span', { class: `chip ${g.key ? 'key' : 'kind'}` }, `${g.key ? '★ ' : ''}新增：${g.title}`))) : null));
   }
   function resultCard(res, emptyText, onContinue) {

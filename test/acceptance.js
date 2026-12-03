@@ -92,7 +92,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
     await test('A：「怎麼了」會請櫃員說清楚；「你有沒有被詐騙？」客戶否認，不算取得', async () => {
       const s = await api.start('A');
       let cur = await api.ask(s.id, '怎麼了');
-      assert.match(lastTurn(cur).reply, /具體一點/);
+      assert.match(lastTurn(cur).reply, /哪一部分/);
       cur = await api.ask(s.id, '你有沒有被詐騙？');
       assert.ok(lastTurn(cur).gained.length === 0);
       assert.match(lastTurn(cur).reply, /沒有啦/);
@@ -293,7 +293,8 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.equal(br.branchOf, a.id); assert.equal(br.forkN, 3); assert.equal(br.status, 'active');
       assert.deepEqual(br.turns.map((t) => t.id), ['T1', 'T2']);
       assert.deepEqual(obtainedIds(br).sort(), ['A_NO_DOCS', 'A_PURPOSE']);
-      const raw = JSON.stringify(br);
+      // 只檢查「對話與已取得內容」；hints 是還沒問到的方向（刻意列出），不是後續取得的內容
+      const raw = JSON.stringify({ turns: br.turns, obtained: br.obtained });
       assert.ok(!raw.includes('電話') && !raw.includes('A_THIRD_PARTY') && !raw.includes('A_PAYEE') && !raw.includes('收款人是誰'), '分支起點洩漏了後續內容');
       // 原版本完整保留
       const orig = await api.get(a.id);

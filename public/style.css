@@ -550,3 +550,25 @@ h3 { font-size: 16px; margin: 0 0 6px; }
   .page, .dash-card, .card { box-shadow: none !important; break-inside: avoid; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* 成效頁首屏摘要卡 */
+.effect-summary { margin: 10px 0 14px; padding: 14px 18px; }
+.effect-summary.is-demo { border-left: 4px solid #b3382c; }
+.effect-summary .summary-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.effect-summary h2 { margin: 0; font-size: 1.05rem; }
+.effect-summary .summary-main { margin: 8px 0 2px; font-size: 1.25rem; font-weight: 700; }
+.effect-summary .summary-sub { margin: 0 0 10px; }
+.effect-summary .summary-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.chip.warn { background: #f9dedb; color: #8a2a20; }
+#retry-detail { scroll-margin-top: 130px; }
+
+.nudge { display: flex; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff8e1; border: 1px solid #f0d98a; font-size: 14px; line-height: 1.5; }
+.nudge .nudge-ico { flex: none; }
+.hint-list { display: grid; gap: 8px; margin: 8px 0; }
+.hint-item { padding: 8px 10px; border-radius: 8px; background: #f3f6fb; border: 1px solid #d5deec; }
+.hint-ask { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+
+.hint-topic { font-size: 14px; color: var(--navy-3); }
+.hint-asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hint-q { border: 1px solid #b9c7de; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; color: var(--navy, #0f2b3d); }
+.hint-q:hover, .hint-q:focus-visible { background: #fff8e1; border-color: #e0b84a; outline: none; }

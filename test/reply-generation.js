@@ -112,6 +112,33 @@ async function start(port, extra = {}) {
     assert.ok(t.reply && t.reply.length > 0);
     assert.equal(t.engine, 'mock-fallback');
   });
+  await test('客戶台詞階段回空（EmptyResponseError）：語意辨識仍是 Bedrock、台詞改預寫；頁首與每輪標示都指出是「客戶台詞」階段', async () => {
+    on.control({ emptyNext: 6, emptyStage: 'reply' });
+    const t = await on.ask(id, '你有沒有人在電話裡指示你操作？');
+    assert.equal(t.engine, 'mock-fallback');
+    assert.equal(t.stages.semantic.engine, 'bedrock'); assert.equal(t.stages.semantic.error, null);
+    assert.equal(t.stages.reply.engine, 'mock-fallback'); assert.equal(t.stages.reply.error, 'EmptyResponseError');
+    const st = await on.status();
+    assert.equal(st.degraded, true); assert.deepEqual(st.failedStages.map((x) => x.stage), ['reply']);
+    assert.match(st.label, /客戶台詞：EmptyResponseError/); assert.match(st.label, /預寫台詞/); assert.doesNotMatch(st.label, /語意辨識/);
+  });
+  await test('語意辨識階段回空、客戶台詞呼叫成功：頁首仍是 degraded（不會被後面成功的台詞呼叫洗成正常），並指出是「語意辨識」階段', async () => {
+    on.control({ emptyNext: 6, emptyStage: 'classify' });
+    const t = await on.ask(id, '這筆匯款是誰提出來的？');
+    assert.equal(t.engine, 'mock-fallback');
+    assert.equal(t.stages.semantic.engine, 'mock-fallback'); assert.equal(t.stages.semantic.error, 'EmptyResponseError');
+    const st = await on.status();
+    assert.equal(st.degraded, true, '辨識失敗時，後面的生成呼叫成功也不能讓頁首變回正常');
+    assert.ok(st.failedStages.some((x) => x.stage === 'classify')); assert.match(st.label, /語意辨識：EmptyResponseError/);
+    assert.match(st.label, /語意辨識改用規則模擬/);
+  });
+  await test('兩個階段都恢復後，頁首回到正常；每輪標示 bedrock-llm，兩個階段都沒有錯誤', async () => {
+    on.control({});
+    const t = await on.ask(id, '收款人是誰？你怎麼認識的？');
+    assert.equal(t.engine, 'bedrock-llm'); assert.equal(t.stages.semantic.engine, 'bedrock'); assert.equal(t.stages.reply.engine, 'bedrock-llm');
+    const st = await on.status();
+    assert.equal(st.degraded, false); assert.deepEqual(st.failedStages || [], []); assert.equal(st.replyGeneration, true);
+  });
   await test('狀態說明反映「模型生成台詞」', async () => {
     const st = await on.status();
     assert.ok(/生成/.test(st.detail || ''), st.detail);
