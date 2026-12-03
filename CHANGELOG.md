@@ -1,5 +1,20 @@
 # 修改紀錄
 
+## 2026-12-03｜AI 全部改走 Anthropic API key
+
+- 供應商順序改為 Anthropic API key 優先：只要設了 `ANTHROPIC_API_KEY`，語意辨識、客戶台詞、英文／台語翻譯都走 Claude，不再需要 AWS。Bedrock 程式保留，只在沒有金鑰時使用。
+- 五維 AI 評量與教材草稿改經 `llm.structured()`，可走 Anthropic；模型輸出包在 ```json 或前後有文字也能解析，格式不對時再要一次。設了金鑰時預設開啟，`SHIELDLAB_AI=0` 可關閉。評量模式新增 `llm`（組織能力頁顯示「AI 評量」）。
+- Anthropic 呼叫遇到 429、529、5xx 或逾時會等一下重試一次；金鑰錯誤顯示 `InvalidApiKey`。
+- 畫面：對話頁新增 AI 模式說明橫幅，每輪標示「AI 辨識・AI 生成台詞」，按鈕改為「以 AI 產出評量／生成草稿」。
+- `npm run check:live` 支援 Anthropic 模式。README、.env.example、DEMO 評審問答、DECISIONS、TASKS 同步更新。
+- 測試：新增 `test/anthropic.test.js`（2 項，假 Anthropic 伺服器），`test/bedrock.js` 的供應商優先順序測試改為 Anthropic 優先。
+
+## 2026-12-03｜交件前文件同步
+
+- README：案例數更正為 19 案（C01–C13、S01–S06），註明 A/B 已移到測試 fixtures；新增功能一覽、主管 PIN 設定、`BEDROCK_GENERATE_REPLY` 與 `check:live` 說明；更新資料與限制、目錄與新增案例範本。
+- PROJECT_STATUS：補上 12/3 擴充版現況與交件前待辦。
+- 刪除測試同步用的 `SYNC_TEST.md`。
+
 ## 2026-12-03｜卡住時的具體提示
 
 - 客戶沒能回答（問得太模糊／問到案情之外）時，對話下方會多一則提示：還沒問到的方向＋一句通用問法，連續卡住會輪流換方向。

@@ -2,7 +2,22 @@
 
 Nailoong Tech Unit（第 48 隊）· 2026 臺大 × 華南金融科技黑客松 · 賽道二 AI for Trust & Safety
 
-在瀏覽器練習核對客戶需求，查看五維能力和逐字證據，讓主管把實際練習缺口轉成待審教材。內建八個原創合成情境，涵蓋正常、風險及資訊不足。教材可編修、退回、核准、發布及再練。A/B 兩案原有附件、處置星等、逐輪重問、並排比較和 PNG 成績卡都保留。
+在瀏覽器練習臨櫃核對客戶需求，查看五維能力和逐字證據，讓主管把實際練習缺口轉成待審教材。內建 19 個原創合成情境（C01–C13、S01–S06），涵蓋正常、風險及資訊不足，並依 165 官方統計的手法排行分組。教材可編修、退回、核准、發布及再練。附件、處置星等、逐輪重問、並排比較和 PNG 成績卡都保留。
+
+## 功能一覽
+
+| 頁面 | 給誰 | 內容 |
+|---|---|---|
+| 情境演練 `#/` | 學員 | 選案頁顯示 165 官方手法排行與「每日新型手法」（主管可收錄附官方或主要新聞來源的匿名摘要，轉成教材草稿）。輸入姓名（選填組別）後選案。多輪對話、三種客戶風格；客戶可說國語／English／台語並附中文字幕，可朗讀台詞與語音輸入。卡住時有不洩漏案情的提示。結案後分段揭曉星等、徽章、時間軸與儀表圖表 |
+| 我的成績 `#/me` | 學員 | 個人歷次分數、走勢與五維雷達 |
+| 學員成果 `#/team` | 主管 | 我的班／未分班／全部學員；次數、平均、進步幅度、最弱能力、能力熱度圖；認領與指派學員 |
+| 成效估算 `#/effect` | 主管 | 首次 vs 最近、同案例重練的前後比較，附 95% 信賴區間、效果量與限制說明；CSV 匯出 |
+| 班級週報 `#/report` | 主管 | 期間內演練數、合格率、最弱能力、建議加練案例、需關心名單；可複製成文字或列印成 PDF |
+| 案例研究 `#/research` | 主管 | 案例來源、版本、已知與未知，可建立延伸教材 |
+| 組織能力 `#/organization` | 主管 | 依演練與評量來源分組的五維聚合、趨勢、評等分布，建立再練習任務 |
+| 教材工作臺 `#/learning` | 主管 | 草稿編修、退回、核准、發布，發布後才出現在選案頁 |
+
+主管頁可一鍵載入 10 位標示「（示範）」的虛構學員供展示，成效估算、週報與匯出都可勾選「只看真實學員」排除。
 
 ## 安裝及啟動
 
@@ -15,21 +30,31 @@ FORCE_MOCK=1 npm start
 
 在同一台電腦開啟 [ShieldLab](http://127.0.0.1:3000)。離線模式免安裝相依套件。預設只監聽本機。若 3000 已使用，執行 `PORT=3100 FORCE_MOCK=1 npm start` 並以 3100 開啟。終端機按 Ctrl+C 即可關閉。
 
-### 選擇 Amazon Bedrock
+### 主管登入
 
-在有賽事授權的開發環境先執行 `npm ci`，依平台核配的地區及模型設定下列變數。憑證由 AWS SDK 的預設憑證鏈取得，使用團隊授權的工作坊環境或暫時設定。設定範本在 [.env.example](.env.example)。
+主管名單在 [data/supervisors.json](data/supervisors.json)。沒設 PIN 時是本機展示模式，主管頁不驗證身分。**透過隧道網址（`ALLOW_TUNNEL_HOST`）開放給別人試用前，務必設定 PIN**，否則任何人都能進主管頁：
 
 ```bash
-export AWS_REGION=us-west-2
-export BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
-# 選填：啟用額外的評量與草稿推論。會增加模型請求。
-# export SHIELDLAB_AI=1
-# 如賽事要求每輪嚴格一次請求：
-# export BEDROCK_MAX_RETRIES=0
-npm start
+SUPERVISOR_PINS=大遊艇:<PIN1>,黃以甯:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PIN4> FORCE_MOCK=1 npm start
 ```
 
-以上區域與模型只是設定示例。設定 `FORCE_MOCK=1` 會強制離線，即使環境已有模型配置。舊 Anthropic 選項維持相容，必要時可用 `ANTHROPIC_API_KEY`、`ANTHROPIC_MODEL` 和 `ANTHROPIC_BASE_URL`。若設了 `BEDROCK_MODEL_ID` 則優先嘗試 Bedrock。額外的教練與草稿 AI 使用 Bedrock。
+PIN 不要提交到 GitHub，也不要含逗號、冒號、中文或空白。另可設 `SUPERVISOR_PIN` 作為總管 PIN。學員演練不需要 PIN。
+
+### 接通 AI（Anthropic API key）
+
+在專案資料夾建立 `.env`（已被 gitignore，不會提交），設定範本在 [.env.example](.env.example)：
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-你的金鑰
+# 選填：預設 claude-sonnet-5-5；想更快、更省可改 claude-haiku-5-5
+# ANTHROPIC_MODEL=claude-haiku-5-5
+```
+
+然後執行 `npm start`（不要加 `FORCE_MOCK=1`）。設了金鑰後，語意辨識、客戶台詞、英文／台語翻譯、五維 AI 評量與教材草稿都由同一把金鑰處理；不需要 `npm ci`，也不需要 AWS。若只想讓演練走 AI、評量與草稿維持規則版，加 `SHIELDLAB_AI=0`。
+
+上台前執行 `npm run check:live`，會用同一組設定實際問兩輪，確認語意辨識與客戶台詞都走 AI。金鑰只在伺服器端讀取，不會送到瀏覽器，也不要寫進任何會提交的檔案。
+
+`FORCE_MOCK=1` 會強制離線（規則模擬），可作為網路或額度出問題時的備援。舊的 Amazon Bedrock 接法仍保留在 `lib/bedrock.js`，只在沒有 `ANTHROPIC_API_KEY` 時才會被使用，本文件不再說明。
 
 ### 錄影操作
 
@@ -46,7 +71,7 @@ flowchart TD
     C --> O["組織能力"]
     O --> D
     O --> S
-    S -.-> B["Bedrock"]
+    S -.-> B["Claude API"]
     D -.-> B
     C -.-> B
 ```
@@ -55,49 +80,47 @@ flowchart TD
 
 ## 資料與限制
 
-- A/B 是團隊原有合成案例，S01–S06 來自 [原始規格種子](docs/spec/03_cases.json)，以合成台詞與查證紀錄供演練。專案無真實客戶或真實交易資料。
+- C01–C13 是團隊原創的合成情境（由 [scripts/gen-cases.py](scripts/gen-cases.py) 產生），S01–S06 來自 [原始規格種子](docs/spec/03_cases.json)，以合成台詞與查證紀錄供演練。原有 A/B 兩案已移到 `test/fixtures/cases/`，只在自動測試載入。專案無真實客戶或真實交易資料。
+- 選案頁的手法排行取自 165 打詐儀錶板公開統計（[data/threat-intel.json](data/threat-intel.json)），分組標題不含手法名稱以免洩漏案情。C13（視訊／Deepfake）標示為新興風險、非官方排行。
+- 台語為文字字幕、無語音；內建翻譯詞庫目前只涵蓋 C01 與 C13，其他案例需連上模型即時翻譯，失敗時只顯示國語。語音輸入使用瀏覽器內建 SpeechRecognition，Chrome 會將音訊送到 Google。
 - 公開來源衍生教材可保存 HTTPS 來源，編輯者須核對摘要並處理匿名性。離線範本將輸入摘要、待驗證假設和未知分開；模型輸出同樣須覆核。公開背景見 [中央社 2025-08-07](https://www.cna.com.tw/news/afe/202508070194.aspx) 與 [原始 PRD](docs/spec/01_PRD.md)。
 - 五維訓練分數與原有處置星等各有用途。離線評量以可見文字規則作示範，分級可能漏掉同義表達。模型評量由程式核對逐字引文與權重，文字品質、跨次一致性及銀行實務效度仍需試辦。
-- 組織能力依演練來源及評量來源分組，標示混合模式，待覆核與零輪報告先排除於平均分數。全部資料皆為合成練習；沒有預先灌入組織成效。
-- 目前單機 demo 允許操作人切換角色，未提供正式身分認證、角色隔離或分行資料隔離。模型提示與結構驗證降低部分風險，無法全面辨識提示注入或匿名化不足。正式導入前須補齊權限、稽核及資料保留制度。
-- 教材工作臺底部可清除本機示範資料，會保留內建八個案例。僅清除目前演練和其重練分支可用右上「重新開始」。
+- 組織能力依演練來源及評量來源分組，標示混合模式，待覆核與零輪報告先排除於平均分數。全部資料皆為合成練習；示範學員只在主管手動載入時建立，並在畫面與 CSV 中標示「示範」。
+- 成效估算為學員自己的前後比較，沒有對照組，含練習效應與案例難度差異，不代表銀行實際成效。
+- 學員登入只有姓名、無密碼；主管 PIN 是單機原型的簡易保護，不是正式身分認證，也沒有分行資料隔離。模型提示與結構驗證降低部分風險，無法全面辨識提示注入或匿名化不足。正式導入前須補齊權限、稽核及資料保留制度。
+- 教材工作臺底部可清除本機示範資料（僅限管理員），會保留內建案例。僅清除目前演練和其重練分支可用右上「重新開始」。
 
 ## 執行測試
 
 ```bash
 npm test
-python3 test/ui-check.py
-python3 test/ui-bedrock.py
 python3 test/ui-learning.py
 ```
 
-畫面測試需 Python Playwright 與 Chromium（可設 `CHROME_BIN` 指定執行檔）。所有自動化驗收用本機資料及模型測試替身，不動用 AWS 額度。詳見 [實測報告](TEST_REPORT.md)。
+`npm test` 中的 `test/anthropic.test.js` 以本機假的 Anthropic 伺服器驗證 API key 接法（辨識、台詞、評量、草稿、重試）。畫面測試需 Python Playwright 與 Chromium（可設 `CHROME_BIN` 指定執行檔）。所有自動化驗收用本機資料及模型測試替身，不動用真實模型額度。詳見 [實測報告](TEST_REPORT.md)。
 
 ## 既有演練機制
 
 ### 畫面如何標示「實際使用」什麼
 
-- 徽章 **Amazon Bedrock：型號**（綠）＝最近一次 Bedrock 呼叫成功；`（尚未呼叫）`＝已設定但還沒有提問。
-- 徽章 **Bedrock 呼叫失敗（錯誤名稱），目前實際使用規則模擬**（琥珀）＝剛才呼叫失敗；下一輪成功就自動切回。
-- 徽章 **規則模擬模式（未接通 AI）**＝沒有設定，或設定不全（缺 `AWS_REGION`、沒裝 SDK 等，會寫明原因）。
-- 每一輪客戶回覆都有標籤：`Bedrock 辨識・預寫台詞`／`規則模擬`／`模型連線失敗，本輪改用規則模擬`。
+- 徽章 **已接通模型：型號**（綠）＝已設定 `ANTHROPIC_API_KEY`，對話頁上方會說明 AI 負責辨識與台詞。
+- 徽章 **規則模擬模式（未接通 AI）**＝沒有設定金鑰，或設了 `FORCE_MOCK=1`。
+- 每一輪客戶回覆都有標籤：`AI 辨識・AI 生成台詞`／`規則模擬`／`語意辨識失敗（錯誤名稱），改用規則`等，失敗會寫明是哪一階段。
 
 ## 運作方式
 
 每一輪提問：
 
-1. **語意辨識**：Bedrock（或規則模擬）只拿「意圖定義」與最近對話，不拿任何案情，輸出這句話在問哪些意圖。模型回傳案例沒有的意圖 id 會被丟掉。
+1. **語意辨識**：AI（或規則模擬）只拿「意圖定義」與最近對話，不拿任何案情，輸出這句話在問哪些意圖。模型回傳案例沒有的意圖 id 會被丟掉。
 2. **程式決定可揭露的資訊**：依案例資料的 `triggers` 判斷本輪新取得哪些線索；`probes` 處理「問過但客戶不給答案」。
-3. **客戶台詞**：Bedrock／規則模擬模式下，一律由程式從案例資料（`mockReply` 等）產生，**不是模型生成**。（只有舊的 Anthropic 接法會讓模型生成回覆，且只收到已揭露與本輪允許的事實。）
+3. **客戶台詞**：接通 AI 時由模型生成，但模型只收到已揭露與本輪允許的事實；輸出若含不該揭露的內容、簡體字或角色錯亂，退回案例預寫台詞（`mockReply` 等）。規則模擬模式一律用預寫台詞。
 4. 結案回饋的引用一律由輪次 ID 從伺服器紀錄取得原句，不經過模型。
 
-### Bedrock 呼叫規則（赴賽版）
+### AI 呼叫規則
 
-- **每輪最多一次邏輯呼叫**：只有「辨識提問」這一次；一般結案與建立重練分支不會呼叫模型。若啟用額外 AI，學員可在回饋頁另外產生 Bedrock 評量。
-- **單一佇列**：後端所有 Bedrock 呼叫（含重試）串行，任兩次呼叫的**開始時間至少相隔 1.2 秒**；多人同時使用會排隊（畫面會顯示「正在排隊」）。
-- **重試**：只對暫時性錯誤（節流、5xx、逾時等）重試，預設最多 2 次；額外 AI 的結構化任務至多重試 1 次。語意辨識退避後**重新排進同一個佇列**；AccessDenied、參數錯誤、回傳格式不對等不重試。AWS SDK 內建重試已關閉（`maxAttempts: 1`）。
-- 重試用盡或不可重試的失敗：該輪改用規則模擬並標示，流程不中斷。
-- 不做啟動探測呼叫；狀態只反映實際提問時的結果。
+- **每輪最多兩次呼叫**：語意辨識一次、客戶台詞一次；選英文或台語時再加一次翻譯。一般結案與建立重練分支不呼叫模型。五維評量與教材草稿只在使用者按下按鈕時呼叫。
+- **重試**：節流（429）、過載（529）、5xx 與逾時等一下再試一次；金鑰錯誤（401）等不重試。評量與草稿若輸出不是合法 JSON，會再要求一次。
+- 重試用盡或不可重試的失敗：該輪改用規則模擬或預寫台詞並標示，流程不中斷；評量與草稿則提示可改用離線版本。
 
 線索有三種證據強度：`self_report`（客戶自述）、`corroborated`（有佐證可核對）、`none`（客戶表示無佐證）。自述可被其他線索佐證（`corroboratedBy`）。櫃員「問過」或只在理由裡「猜到」都不算取得；處置評估只看對話中實際取得的線索。
 
@@ -116,7 +139,7 @@ python3 test/ui-learning.py
 
 ## 新增案例
 
-在 `data/cases/` 放一個 JSON（`case-a.json` 為範本），重啟即生效；格式有誤時啟動會直接報錯並指出欄位。
+在 `data/cases/` 放一個 JSON（`case-c01.json` 為範本，或修改 `scripts/gen-cases.py` 後重新產生），重啟即生效；格式有誤時啟動會直接報錯並指出欄位。
 
 | 欄位 | 說明 |
 |---|---|
@@ -136,17 +159,28 @@ python3 test/ui-learning.py
 ```
 server.js            HTTP 伺服器與 API
 lib/engine.js        線索揭露、回饋、評估、重練分支、並排比較
-lib/llm.js           供應商選擇（Bedrock → Anthropic → 規則模擬）與狀態
-lib/bedrock.js       Bedrock Converse 轉接層：單一佇列、重試、健康狀態
+lib/llm.js           AI 接法（Anthropic API key → 規則模擬）、辨識、台詞、翻譯、結構化輸出
+lib/bedrock.js       舊的 Bedrock 轉接層（保留，未設 API key 時才會用到）
 lib/prompts.js       語意辨識提示詞與解析
 lib/mock.js          規則模擬（關鍵字辨識＋預寫台詞）
 lib/cases.js         案例載入與驗證
 lib/store.js         工作階段（記憶體＋JSON 落地）
-data/                intents.json、badges.json、cases/、attachments/
 lib/coach.js         五維規準、逐字驗證、人工覆核
 lib/learning.js      案例研究、教材審核、組織能力與再練習
-public/              前端（原生 JS，無建置步驟）
-test/                acceptance.js、bedrock.js、ui-check.py、ui-bedrock.py、fake-aws/（假的 AWS SDK）
+lib/curriculum.js    三種客戶風格與 S01–S06 種子情境
+lib/team.js          學員登入、學員成果彙整
+lib/supervisors.js   主管帳號、PIN 驗證與分班
+lib/history.js       歷次演練彙整（圖表用）
+lib/effect.js        成效估算（前後比較、信賴區間）
+lib/report.js        班級週報
+lib/export.js        CSV 匯出（防公式注入）
+lib/threat.js        官方手法排行、每日新型手法收錄
+lib/translate.js     客戶台詞英文／台語版本與字幕
+lib/demo.js          示範學員資料
+data/                intents.json、badges.json、supervisors.json、threat-intel.json、translations-common.json、cases/、attachments/
+public/              前端（原生 JS，無建置步驟）；charts.js 自製 SVG 圖表、speech.js 朗讀與語音輸入
+scripts/             gen-cases.py（產生 C 系列案例）、live-check.js（上台前檢查）、bedrock-check.js（舊）、review-handoff.js
+test/                npm test 的各組測試、ui-*.py（Playwright）、fake-aws/（舊 Bedrock 測試用的假 SDK）、fixtures/cases/（A/B 測試案例）
 ```
 
 ## 階段交接與獨立審查
@@ -159,16 +193,6 @@ npm run review:handoff -- 2026-12-02-competition-rc
 
 以本次階段代號替換範例，會更新根目錄的 [REVIEW_HANDOFF.md](REVIEW_HANDOFF.md)。可用 `SHOTS=docs/reviews/evidence/<階段代號> python3 test/ui-learning.py` 從合成測試操作擷取畫面。審查觸發、回覆處理及重測流程見 [AGENTS.md](AGENTS.md)。
 
-## 受權的真實 Bedrock 驗收
-
-在賽事授權的終端機執行 `npm ci`，依賽事平台指定的區域與模型設定 `AWS_REGION` 和 `BEDROCK_MODEL_ID`，並維持平台核發的有效會話。若平台只設定 `AWS_DEFAULT_REGION`，可執行 `export AWS_REGION="$AWS_DEFAULT_REGION"`。使用具備 `bedrock:InvokeModel` 權限的授權會話。 [AWS Converse API](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
-
-```bash
-SHIELDLAB_AI=1 FORCE_MOCK=0 npm run --silent validate:bedrock > bedrock-result.json
-```
-
-指令使用合成案例與臨時本機儲存，最多發起六次語意辨識、三次評量和一次草稿的邏輯請求。分類與結構化請求依原設定有重試，請使用賽事允許的配額。輸出包括實際模式、HTTP 狀態、毫秒、得分關鍵欄位與降級結果。不輸出金鑰、帳號、模型 ARN、提示詞或全文。交回 `bedrock-result.json` 即可。指令在模型未配置時回報 `not-run`。遠端失敗時可維持離線展示。
-
 ## 網站驗收重跑
 
 離線使用 `FORCE_MOCK=1 npm start` 開啟 [http://127.0.0.1:3000](http://127.0.0.1:3000)。測試完成後可按 `Ctrl+C`。用 Playwright 與 Chromium 執行下列驗收，指令自行建立合成測試資料與測試伺服器。
@@ -176,7 +200,6 @@ SHIELDLAB_AI=1 FORCE_MOCK=0 npm run --silent validate:bedrock > bedrock-result.j
 ```bash
 npm test
 python3 test/ui-learning.py
-python3 test/ui-bedrock.py
 ```
 
-`test/ui-learning.py` 走桌面與手機全閉環、重啟回查及三類情境。`test/ui-bedrock.py` 使用測試替身驗證模式及復原。要保存畫面，可用 `SHOTS` 指定資料夾。
+`test/ui-learning.py` 走桌面與手機全閉環、重啟回查及三類情境。要保存畫面，可用 `SHOTS` 指定資料夾。
