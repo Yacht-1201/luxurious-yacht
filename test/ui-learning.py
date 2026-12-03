@@ -91,9 +91,8 @@ def card(page, heading):
     return page.locator("section.card").filter(has=page.get_by_role("heading", name=heading, exact=True))
 
 def verify_analysis(page, title):
-    navigate(page, "案例研究")
+    navigate(page, "教材工作臺")
     panel = card(page, title)
-    panel.get_by_text("查看案例分析").click()
     for label in ("已知事實（摘要所述）", "待驗證根因假設", "未知事項"):
         expect(panel.get_by_role("heading", name=label)).to_be_visible()
     expect(panel.get_by_text(SUMMARY, exact=True)).to_be_visible()
@@ -103,12 +102,10 @@ def full_loop(page, shots):
     page.goto(URL)
     navigate(page, "組織能力")
     expect(page.get_by_role("heading", name="尚無評量")).to_be_visible()
-    navigate(page, "案例研究")
-    case = card(page, "家庭支出安排")
-    expect(case.get_by_text("S02 v1", exact=False)).to_be_visible()
-    expect(case.get_by_text("原創合成案例", exact=False)).to_be_visible()
-    expect(case.get_by_role("heading", name="學習目標")).to_be_visible()
-    expect(case.get_by_text("尊重隱私", exact=True)).to_be_visible()
+    # 案例研究頁已移除：主管導覽列不再有它，舊網址導向教材工作臺
+    expect(page.get_by_role("link", name="案例研究")).to_have_count(0)
+    page.goto(URL + "#/research")
+    expect(page.get_by_role("heading", name="教材工作臺")).to_be_visible()
 
     learner_payloads = []
     def record_response(response):
@@ -198,7 +195,9 @@ def full_loop(page, shots):
     page.get_by_role("button", name="覆核並發布").click()
     expect(page.get_by_text("已發布", exact=False)).to_be_visible()
     published = verify_analysis(page, DRAFT_TITLE)
-    published_version = re.search(r"(D-[0-9a-z]+ v\d+) · 已發布", published.inner_text()).group(1)
+    mine = [d for d in page.request.get(URL + "api/research").json()["drafts"] if d["title"] == DRAFT_TITLE][-1]
+    assert mine["status"] == "published"
+    published_version = f'{mine["id"]} v{mine["version"]}'
     if shots:
         capture(page, "research")
 
@@ -268,8 +267,7 @@ def additional_cases(page, original_score):
     expect(empty_group.locator(".metric-strip strong")).to_have_text(["1", "0", "1"])
     expect(empty_group.get_by_role("link", name="覆核 S02 v1 的評量")).to_be_visible()
 
-    navigate(page, "案例研究")
-    page.get_by_role("link", name="新增匿名案例").click()
+    navigate(page, "教材工作臺")
     expect(page.get_by_role("heading", name="從匿名事件建立教材")).to_be_visible()
     page.get_by_label("匿名事件摘要").fill("客戶到分行詢問如何核對一筆家庭支出，尚未提供可確認的憑據。")
     page.get_by_role("button", name="產生離線草稿").click()

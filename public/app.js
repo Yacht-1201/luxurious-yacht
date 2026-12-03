@@ -514,10 +514,7 @@
         h('div', { class: 'eyebrow' }, 'Simulation Lab'),
         h('h1', null, '讓每一次防詐事件，成為整家銀行的下一堂課。'),
         h('p', null, 'ShieldLab 是受控式 AI 防詐組織學習平台。從案例演練的逐字證據找出能力缺口，再由主管覆核新教材並安排再練。')),
-      h('div', { class: 'exercise-head' }, h('h2', null, '選擇練習模式')),
-      h('div', { class: 'mode-grid' }, caseMode, randomMode),
-      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '想看最新的詐騙統計與每日新型手法？到 ', h('a', { href: '#/intel' }, '防詐情報'), '。'),
-      h('section', { class: 'section', style: 'margin-top:8px' },
+      h('section', { class: 'section how-to-play', id: 'how-to-play' },
         h('h2', null, '怎麼玩'),
         h('div', { class: 'steps' },
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '💬'), h('b', null, '自然地發問'), h('p', null, '像平常臨櫃一樣用口語問：匯款的對象、原因、背景，還有手邊有什麼資料可以核對。')),
@@ -528,12 +525,54 @@
           h('div', null, h('b', null, '確認放款'), '資訊足夠、沒有疑點，讓客戶完成這筆匯款。'),
           h('div', null, h('b', null, '待審查'), '先不放款，並寫下要審查什麼（收款人、用途、文件…）。'),
           h('div', null, h('b', null, '請警方協助'), '發現具體的詐騙跡象，報請警方協助，並寫下原因。'))),
+      h('div', { class: 'exercise-head' }, h('h2', null, '選擇練習模式')),
+      h('div', { class: 'mode-grid' }, caseMode, randomMode),
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '想看最新的詐騙統計與每日新型手法？到 ', h('a', { href: '#/intel' }, '防詐情報'), '。'),
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
   // ───────── 民眾版防詐情報：只有每日新型手法；點進去看怎麼防範 ─────────
   const bullets = (list, cls = 'pub-tips') => h('ul', { class: cls }, list.map((t) => h('li', null, t)));
   const steps = (list) => h('ol', { class: 'guide-steps' }, list.map((t) => h('li', null, t)));
+
+  // 求助與通報管道（電話、網址都來自官方公開資訊；沒有的就不寫）
+  const HELP_GROUPS = [
+    { id: 'urgent', title: '已經匯款，或正在被逼著匯款', tone: 'urgent', items: [
+      { name: '110 報警', how: '撥 110，或到最近的警察局、派出所', use: '已經匯款、被威脅，或有人要上門收錢、收提款卡。到派出所做筆錄，才算正式報案。', tel: '110' },
+      { name: '你的銀行或郵局客服', how: '用金融卡背面或官網上的電話，不要回撥簡訊裡的號碼', use: '請對方協助通報警示帳戶、攔阻款項、停卡或凍結網銀。越快打，攔下來的機會越大。' },
+      { name: '165 反詐騙諮詢專線', how: '撥 165（24 小時）', use: '不確定是不是被騙、不知道下一步要做什麼，先問專人。', tel: '165' },
+    ] },
+    { id: 'report', title: '想檢舉詐騙、問清楚是不是詐騙', tone: '', items: [
+      { name: '165 全民防騙網', how: '165.npa.gov.tw', use: '網站有「我要檢舉」，可以附上截圖檢舉詐騙訊息、網站、廣告；也能查詢可疑的 LINE ID 或網址。', url: 'https://165.npa.gov.tw' },
+      { name: '165 防騙宣導 LINE 官方帳號', how: 'LINE 搜尋「165」，或搜尋 ID：@tw165', use: '收最新的防詐宣導與提醒。', },
+      { name: '165 反詐騙宣導臉書', how: 'facebook.com/165bear', use: '每週公布的詐騙手法與可疑網站。', url: 'https://www.facebook.com/165bear' },
+      { name: '警政服務 App', how: 'App Store 或 Google Play 搜尋「警政服務」', use: '手機上查詢、報案與檢舉的入口。' },
+    ] },
+    { id: 'case', title: '遇到特定狀況時', tone: '', items: [
+      { name: 'LINE 帳號被盜用', how: 'contact.line.me（LINE 客服）', use: '填「問題反映表」向 LINE 公司通報、取回帳號。同時告知親友「這陣子的借錢訊息不是我」。', url: 'https://contact.line.me' },
+      { name: '網購被騙、一頁式廣告、貨到付款', how: '撥 1950 全國消費者服務專線', use: '上班時間可轉接各縣市消費者服務中心，詢問申訴與調解。超商取貨付款的，也可向取貨的超商客服立案。', tel: '1950' },
+      { name: '假冒郵局的電話或簡訊', how: '撥 0800-700-365（手機：04-2354-2030）', use: '向中華郵政客服確認通知是不是真的。郵局不會打電話要你提供身分證、帳戶等資料。' },
+    ] },
+    { id: 'support', title: '被騙之後，需要有人陪你或幫忙', tone: '', items: [
+      { name: '1925 安心專線', how: '撥 1925（24 小時）', use: '心情很差、睡不著，想找人聊聊。受騙不代表你不夠聰明。', tel: '1925' },
+      { name: '1957 福利諮詢專線', how: '撥 1957', use: '被騙後生活出現困難，詢問可以申請的社會救助。', tel: '1957' },
+      { name: '法律扶助基金會', how: '撥 412-8518 轉 2', use: '想了解怎麼走法律程序、請求扶助。' },
+    ] },
+  ];
+
+  function helpChannels() {
+    const item = (c) => h('div', { class: 'help-item' },
+      h('strong', null, c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer' }, c.name + ' ↗') : c.name),
+      h('span', { class: 'help-how' }, c.tel ? h('a', { href: `tel:${c.tel}` }, c.how) : c.how),
+      h('span', { class: 'muted small' }, c.use));
+    return h('section', { class: 'section help-channels', id: 'help-channels', 'aria-label': '求助與通報管道' },
+      h('div', { class: 'panel-head' }, h('h2', null, '求助與通報管道'), h('span', { class: 'muted small' }, '依你現在的狀況挑一個')),
+      h('div', { class: 'card help-warn' }, h('strong', null, '小心假的 165：'),
+        ' 如果對方要你「不要掛電話，直接按 165 查證」，那通電話就是詐騙。請先自己掛斷，再重新撥打 165。'),
+      h('div', { class: 'help-grid' }, HELP_GROUPS.map((g) => h('article', { class: `card help-group ${g.tone}`, 'data-group': g.id },
+        h('h3', null, g.title), g.items.map(item)))),
+      h('p', { class: 'muted small' }, '專線電話以官方公開資訊為準；上班時間才有人接的專線（如 1950）請在上班時間撥打。'));
+  }
 
   async function renderPublicIntel(seq) {
     const intel = await api('/threat-intel');
@@ -564,6 +603,7 @@
         h('div', { class: 'feed-grid' }, shown.map(card)),
         rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(card))) : null),
       h('div', { class: 'card pub-hotline' }, h('strong', null, '遇到可疑訊息或電話，先撥 165 反詐騙諮詢專線（24 小時）。'), h('span', { class: 'muted small' }, ' 不確定時先掛電話，自己查證。')),
+      helpChannels(),
       h('p', { class: 'muted small', style: 'margin-top:14px' }, '本頁整理自官方與主要新聞來源，人物與情境均為匿名摘要，僅供防詐教育。')));
   }
 
@@ -656,11 +696,11 @@
     ['#/public', '民眾體驗', ['public']], ['#/intel', '防詐情報', ALL_ROLES],
     ['#/', '情境演練', ['learner']], ['#/me', '我的成績', ['learner']],
     ['#/team', '學員成果', ['supervisor']], ['#/effect', '成效估算', ['supervisor']], ['#/report', '班級週報', ['supervisor']],
-    ['#/research', '案例研究', ['supervisor']], ['#/organization', '組織能力', ['supervisor']],
+    ['#/organization', '組織能力', ['supervisor']],
     ['#/learning', '教材工作臺', ['learner', 'supervisor']],
   ];
   const ROLE_NAME = { public: '民眾', learner: '學員', supervisor: '主管' };
-  const NEED = { me: ['learner'], team: ['supervisor'], effect: ['supervisor'], report: ['supervisor'], research: ['supervisor'], organization: ['supervisor'], learning: ['learner', 'supervisor'] };
+  const NEED = { me: ['learner'], team: ['supervisor'], effect: ['supervisor'], report: ['supervisor'], organization: ['supervisor'], learning: ['learner', 'supervisor'] };
   function renderNav() {
     const r = role();
     const wrap = document.querySelector('.work-nav .wrap');
@@ -1831,7 +1871,7 @@
     window.scrollTo(0, 0);
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
-      const active = ['research', 'organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
+      const active = ['organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
       refreshChrome();
       const navKey = parts[0] === 'intel' ? 'intel' : parts[0] === 'public' ? 'public' : active || (parts[0] === '' ? '' : '');
       for (const link of document.querySelectorAll('.work-nav a')) {
@@ -1841,6 +1881,7 @@
       const r = role();
       const need = NEED[parts[0]];
       if (need && !need.includes(r)) { renderGate(need); return; }
+      if (parts[0] === 'research') { go(r === 'supervisor' ? '#/learning' : '#/'); return; } // 案例研究已移除（舊書籤導向教材工作臺）
       if (parts[0] === 'intel') { await renderIntel(seq, parts[1]); return; }
       if (parts[0] === 'public') {
         if (r !== 'public') { go(r === 'supervisor' ? '#/team' : '#/'); return; } // 民眾體驗只在登入前的首頁；學員、主管登入後不顯示

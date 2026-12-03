@@ -234,19 +234,6 @@ window.shieldLabViews = function ({ h, api, go, startCase, getLearner }) {
         }, 'btn ghost dark'), resetFeedback));
   }
 
-  async function research() {
-    const { cases, drafts } = await api('/research');
-    return page('Case Intelligence', '案例研究', '訓練主管可檢視案例來源、版本與學習目標。學員選案畫面會隱藏情境分類。',
-      h('div', { class: 'work-actions' }, link('#/learning', '新增匿名案例')),
-      h('div', { class: 'research-grid' }, cases.map((record) => {
-        const draft = drafts.find((entry) => entry.id === record.id);
-        return panel(record.label, detail(`${record.id} v${record.version} · 已發布 · ${record.category}`),
-          detail(record.sourceRef), h('h3', null, '學習目標'), list(record.objectives), link(`#/learning/case/${record.id}`, '建立延伸教材'),
-          draft && h('details', null, h('summary', null, '查看案例分析'), draftFacts(draft),
-            draft.sourceUrl && h('a', { href: draft.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, '查看公開來源')));
-      })));
-  }
-
   function coach(session, aiEnabled) {
     const root = panel('五維證據式評量');
     const content = h('div', { class: 'coach-body' });
@@ -360,5 +347,5 @@ window.shieldLabViews = function ({ h, api, go, startCase, getLearner }) {
       h('h2', { style: 'margin-top:28px' }, '我的投稿'), listBox);
   }
 
-  return { research, learning, organization, coach, studentWorkshop };
+  return { learning, organization, coach, studentWorkshop };
 };

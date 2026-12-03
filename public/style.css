@@ -738,3 +738,15 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .guide-myth { margin-top: 12px; display: flex; flex-direction: column; gap: 3px; background: #fff8e8; border: 1px solid #f0d79b; border-radius: 12px; padding: 10px 14px; }
 .guide-myth .tag { font-size: .78rem; color: #8a6200; font-weight: 700; }
 .pub-intel .feed-act { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* 防詐情報：求助與通報管道 */
+.help-channels { margin-top: 22px; }
+.help-warn { margin: 8px 0 14px; background: #fff4f2; border-color: #f2b8ae; }
+.help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.help-group h3 { margin: 0 0 10px; font-size: 1.02rem; }
+.help-group.urgent { border-color: #e9a99b; background: #fffaf8; }
+.help-item { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.help-item:first-of-type { border-top: 0; padding-top: 0; }
+.help-how { font-weight: 600; }
+.help-how a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.how-to-play { margin-top: 18px; }
