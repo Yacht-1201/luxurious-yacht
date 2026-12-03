@@ -609,3 +609,15 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .customer-review .cr-star { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .customer-review .cr-star i { font-style: normal; color: #d98d0d; letter-spacing: 1px; }
 .customer-review .cr-quotes { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+
+/* 首頁兩個練習模式、防詐情報頁 */
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 8px 0; }
+.mode-grid .mode-card { margin: 0; width: 100%; text-align: left; min-height: 190px; display: flex; flex-direction: column; gap: 6px; }
+.mode-grid .random-card { grid-column: auto; }
+.mode-card p { margin: 4px 0; }
+.mode-card .go { margin-top: auto; }
+.intel-kpis { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.intel-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.intel-group { border: 1px solid #d5deec; background: #f7f9fc; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.intel-group h3 { margin: 0; font-size: 16px; }
+.intel-group .btn { align-self: flex-start; margin-top: auto; }

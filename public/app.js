@@ -275,7 +275,7 @@
         `（收錄日 ${intel.source.retrievedAt}）。${intel.source.note}`));
   }
 
-  function feedPanel(intel, personaSel) {
+  function feedPanel(intel, personaOf = () => 'calm') {
     const todayCount = intel.feed.filter((i) => i.date === intel.today).length;
     const itemEl = (it) => {
       let act;
@@ -290,7 +290,7 @@
           } catch (err) { toast(err.message); b.disabled = false; b.textContent = '轉成演練草稿'; }
         } }, '轉成演練草稿');
       } else if (it.draft.status === 'published') {
-        act = h('button', { class: 'btn small accent', type: 'button', onclick: () => startCase(it.draft.id, personaSel.value, null, true) }, '開始演練 →');
+        act = h('button', { class: 'btn small accent', type: 'button', onclick: () => startCase(it.draft.id, personaOf(), null, true) }, '開始演練 →');
       } else {
         act = h('a', { class: 'btn small ghost dark', href: '#/learning' }, '草稿待覆核 → 前往發布');
       }
@@ -389,37 +389,25 @@
     }
     if (seq !== routeSeq) return;
     clear($app);
-    const persona = h('select', { id: 'persona-select' },
-      PERSONAS.map(([value, label]) => h('option', { value }, label)));
-    const langSel = h('select', { id: 'lang-select', onchange: () => localStorage.setItem('drill.lang', langSel.value) },
-      Object.entries(LANGS).map(([value, label]) => h('option', { value, selected: value === getLang() ? true : null }, label)));
-    const card = (c, tag) => h('button', { class: 'case-card', type: 'button', onclick: () => startCase(c.id, persona.value, null, true) },
-      h('div', { class: 'tag' }, tag || `合成情境 · v${c.version}`),
-      h('strong', null, c.label),
-      (c.langs || []).includes('en')
-        ? h('div', { class: 'langs' }, c.langs.filter((l) => l === 'en').map(() => h('span', { class: 'chip lang' }, 'EN')))
-        : null,
-      h('span', { class: 'go' }, '開始演練 →'));
+    // 個案練習：所有固定情境合成一個入口，先照官方受害排行的順序挑第一個；進去後用上方「題型」下拉選單換任何情境。
     const byId = new Map(cases.map((c) => [c.id, c]));
-    const used = new Set();
-    const grid = (list, tag) => h('div', { class: 'case-grid' }, list.map((c) => card(c, tag)));
-    const sections = [];
-    if (intel) {
-      for (const g of intel.groups) {
-        const list = g.caseIds.map((id) => byId.get(id)).filter(Boolean);
-        if (!list.length) continue;
-        list.forEach((c) => used.add(c.id));
-        sections.push(h('section', { class: 'case-group' },
-          h('div', { class: 'cg-head' }, h('h3', null, g.title),
-            h('div', { class: 'rank-chips' }, g.ranks.map((r) => h('span', { class: 'chip kind' }, /非官方/.test(r) ? r : `官方 ${r}`)))),
-          h('p', { class: 'muted small' }, g.blurb), grid(list)));
-      }
-    }
-    const fresh = cases.filter((c) => c.id.startsWith('D-'));
-    fresh.forEach((c) => used.add(c.id));
-    const others = cases.filter((c) => !used.has(c.id));
-    const freshSection = fresh.length ? h('section', { class: 'case-group fresh' },
-      h('div', { class: 'cg-head' }, h('h3', null, '最新上架的新型手法'), h('span', { class: 'chip fit' }, '已覆核')), grid(fresh, `新型手法 · 已覆核`)) : null;
+    const ordered = [];
+    if (intel) for (const g of intel.groups) for (const id of g.caseIds) { const c = byId.get(id); if (c && !ordered.includes(c)) ordered.push(c); }
+    for (const c of cases) if (!ordered.includes(c)) ordered.push(c);
+    const first = ordered[0];
+    const groupTitles = intel ? intel.groups.filter((g) => g.caseIds.some((id) => byId.has(id))).map((g) => g.title) : [];
+    const caseMode = h('button', { class: 'case-card mode-card', type: 'button', id: 'case-start', disabled: first ? null : true,
+      onclick: () => first && startCase(first.id, 'calm', null, true) },
+      h('div', { class: 'tag' }, '個案練習模式'),
+      h('strong', null, `📚 個案練習：${cases.length} 個固定情境，挑一個練`),
+      h('p', null, groupTitles.length ? `涵蓋${groupTitles.join('、')}等。每個情境都可能混有正常業務或資訊不足的客人，靠提問判斷，不是每個都是詐騙。` : '每個情境都可能混有正常業務或資訊不足的客人，靠提問判斷，不是每個都是詐騙。'),
+      h('p', { class: 'muted small' }, '進入後，用對話頁上方的下拉選單切換情境、客戶狀態與語言（客戶說英文時，要用英文問）。'),
+      h('span', { class: 'go' }, '開始個案練習 →'));
+    const randomMode = h('button', { class: 'case-card random-card mode-card', type: 'button', id: 'random-start', onclick: () => startCase('RANDOM', 'random', null, true) },
+      h('div', { class: 'tag' }, '隨機模式'),
+      h('strong', null, '🎲 隨機客戶：這位客人可能被騙，也可能完全正常'),
+      h('p', null, '系統隨機抽出客戶的年齡層、當下情緒和案情。年輕人、中年人與長者碰到同一種詐騙，反應不一樣：有人深信不疑、要換個角度再問，有人一被點到就醒。進行中看不到案情，結案才揭曉。'),
+      h('span', { class: 'go' }, '開始隨機演練 →'));
     put(h('div', { class: 'page' },
       resume,
       learnerCard(),
@@ -427,21 +415,9 @@
         h('div', { class: 'eyebrow' }, 'Simulation Lab'),
         h('h1', null, '讓每一次防詐事件，成為整家銀行的下一堂課。'),
         h('p', null, 'ShieldLab 是受控式 AI 防詐組織學習平台。從案例演練的逐字證據找出能力缺口，再由主管覆核新教材並安排再練。')),
-      intel ? rankPanel(intel) : null,
-      intel ? feedPanel(intel, persona) : null,
-      h('div', { class: 'exercise-head' }, h('h2', null, '選擇訓練案例'),
-        h('div', { class: 'exercise-opts' },
-          h('label', { for: 'persona-select' }, '客戶狀態', persona),
-          h('label', { for: 'lang-select' }, '客戶語言', langSel))),
-      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一組都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。客戶說英文時，畫面會附中文翻譯字幕，也可以朗讀。開始後，上方的下拉選單還能隨時換題型、客戶狀態與語言。'),
-      h('button', { class: 'case-card random-card', type: 'button', id: 'random-start', onclick: () => startCase('RANDOM', 'random', null, true) },
-        h('div', { class: 'tag' }, '隨機模式'),
-        h('strong', null, '🎲 隨機客戶：這位客人可能被騙，也可能完全正常'),
-        h('p', null, '系統隨機抽出客戶的年齡層、當下情緒和案情。年輕人、中年人與長者碰到同一種詐騙，反應不一樣：有人深信不疑、要換個角度再問，有人一被點到就醒。也可能抽到正常客戶，不要看到問題就當成詐騙。結案後才揭曉。'),
-        h('span', { class: 'go' }, '開始隨機演練 →')),
-      freshSection,
-      intel ? sections : grid(cases),
-      intel && others.length ? h('details', { class: 'case-more' }, h('summary', null, `更多情境（${others.length}）`), grid(others)) : null,
+      h('div', { class: 'exercise-head' }, h('h2', null, '選擇練習模式')),
+      h('div', { class: 'mode-grid' }, caseMode, randomMode),
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '想看最新的詐騙統計與每日新型手法？到 ', h('a', { href: '#/intel' }, '防詐情報'), '。'),
       h('section', { class: 'section', style: 'margin-top:8px' },
         h('h2', null, '怎麼玩'),
         h('div', { class: 'steps' },
@@ -453,6 +429,41 @@
           h('div', null, h('b', null, '確認放款'), '資訊足夠、沒有疑點，讓客戶完成這筆匯款。'),
           h('div', null, h('b', null, '待審查'), '先不放款，並寫下要審查什麼（收款人、用途、文件…）。'),
           h('div', null, h('b', null, '請警方協助'), '發現具體的詐騙跡象，報請警方協助，並寫下原因。'))),
+      h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
+  }
+
+  // 防詐情報：官方統計、每日新型手法，以及依官方排行分組的手法分類（每類可直接練習）。
+  async function renderIntel(seq) {
+    const [cases, intel] = await Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]);
+    if (seq !== routeSeq) return;
+    clear($app);
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    const todayCount = intel ? intel.feed.filter((i) => i.date === intel.today).length : 0;
+    const published = intel ? intel.feed.filter((i) => i.draft && i.draft.status === 'published').length : 0;
+    const groupCards = intel ? intel.groups.map((g) => {
+      const list = g.caseIds.map((id) => byId.get(id)).filter(Boolean);
+      if (!list.length) return null;
+      return h('article', { class: 'intel-group' },
+        h('h3', null, g.title),
+        h('div', { class: 'rank-chips' }, g.ranks.map((r) => h('span', { class: 'chip kind' }, /非官方/.test(r) ? r : `官方 ${r}`))),
+        h('p', { class: 'muted small' }, g.blurb),
+        h('button', { class: 'btn small', type: 'button', onclick: () => startCase(list[0].id, 'calm', null, true) }, `練習這一類（${list.length} 個情境）→`));
+    }).filter(Boolean) : [];
+    put(h('div', { class: 'page' },
+      h('section', { class: 'workspace-title work-home' },
+        h('div', { class: 'eyebrow' }, 'Threat Intelligence'),
+        h('h1', null, '防詐情報'),
+        h('p', null, '官方受害統計與每日新型手法。先看詐騙集團最近在做什麼，再回到「情境演練」練習怎麼問。')),
+      intel ? h('div', { class: 'intel-kpis' },
+        h('span', { class: 'chip kind' }, `統計收錄日 ${intel.source.retrievedAt}`),
+        h('span', { class: 'chip key' }, todayCount ? `今日新增 ${todayCount} 則` : `共 ${intel.feed.length} 則新型手法`),
+        h('span', { class: 'chip fit' }, `已轉成演練 ${published} 則`)) : null,
+      intel ? rankPanel(intel) : h('div', { class: 'card' }, '目前取不到官方統計。'),
+      intel ? feedPanel(intel) : null,
+      groupCards.length ? h('section', { class: 'section', 'aria-label': '手法分類' },
+        h('div', { class: 'panel-head' }, h('h2', null, '手法分類與對應演練')),
+        h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一類都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。'),
+        h('div', { class: 'intel-groups' }, groupCards)) : null,
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
@@ -1396,10 +1407,12 @@
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
       const active = ['research', 'organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
+      const navKey = parts[0] === 'intel' ? 'intel' : active;
       for (const link of document.querySelectorAll('.work-nav a')) {
-        if (link.getAttribute('href') === `#/${active}`) link.setAttribute('aria-current', 'page');
+        if (link.getAttribute('href') === `#/${navKey}`) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
+      if (parts[0] === 'intel') { await renderIntel(seq); return; }
       if (active) {
         const view = await (views[active] || teamViews[active])(parts[1], status?.shieldlabAI, parts[2]);
         if (seq === routeSeq) { clear($app); put(view); }
