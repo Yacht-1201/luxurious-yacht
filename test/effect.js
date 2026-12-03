@@ -113,6 +113,25 @@ async function boot(port, extra = {}) {
     assert.ok(all.firstLast.n >= 7 && all.retry.n >= 5, '示範資料有足夠的前後測與重練可展示');
     assert.ok(all.learners.every((l) => l.demo === l.name.startsWith('（示範）')), '示範學員要有 demo 標記');
   });
+  await test('範圍分頁人數和畫面一致：demo=exclude 時 counts 只算真實學員；demoLearners 是全站示範人數', async () => {
+    const all = (await a.call('GET', '/effect?scope=all', null, S1)).j;
+    const real = (await a.call('GET', '/effect?scope=all&demo=exclude', null, S1)).j;
+    assert.equal(all.counts.all, 12); assert.equal(real.counts.all, 2);
+    assert.equal(real.counts.all, real.learnerCount, '分頁上的「全部學員」人數＝實際統計的學員數');
+    assert.equal(real.counts.unclaimed + real.counts.mine <= real.counts.all, true);
+    assert.equal(all.demoLearners, 10); assert.equal(real.demoLearners, 10, '排除示範時仍回報全站有 10 位示範學員，前端才知道不用重新載入');
+    const rep = (await a.call('GET', '/report?scope=all&demo=exclude', null, S1)).j;
+    assert.equal(rep.counts.all, 2);
+  });
+  await test('重複載入示範資料不會多建：第二次 409，示範學員數維持 10；同時送出兩次也只有一份', async () => {
+    const again = await a.call('POST', '/demo-data', { action: 'seed' }, S1);
+    assert.equal(again.s, 409);
+    assert.equal((await a.call('GET', '/effect?scope=all', null, S1)).j.demoCount, 10);
+    assert.equal((await a.call('POST', '/demo-data', { action: 'clear' }, S1)).s, 200);
+    const both = await Promise.all([a.call('POST', '/demo-data', { action: 'seed' }, S1), a.call('POST', '/demo-data', { action: 'seed' }, S1)]);
+    assert.deepEqual(both.map((x) => x.s).sort(), [200, 409]);
+    assert.equal((await a.call('GET', '/effect?scope=all', null, S1)).j.demoCount, 10);
+  });
   await test('CSV：UTF-8 BOM、檔名、標頭；示範資料標「示範」；demo=exclude 時沒有示範列；範圍有效', async () => {
     const r = await a.call('GET', '/export/learners?scope=all', null, S1);
     assert.equal(r.s, 200); assert.ok(r.ct.startsWith('text/csv')); assert.ok(r.cd.includes('attachment') && r.cd.includes(encodeURIComponent('學員成績')));

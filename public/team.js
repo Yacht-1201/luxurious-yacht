@@ -110,6 +110,22 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
       h('span', null, '👤 目前主管：', h('strong', null, sup.name), sup.admin ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '管理員') : null),
       h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { supLogout(); go(location.hash); } }, '切換主管'));
   }
+  // 空狀態的「查看示範成果」：重用示範資料載入（已載入就不重複建立），切到全部學員、取消「只看真實」，直接在本頁重畫
+  function demoShowCard(d, msg) {
+    const btn = h('button', { class: 'btn small', type: 'button' }, '查看示範成果');
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = '載入中…';
+      try {
+        if (!d.demoLearners) await api('/demo-data', { method: 'POST', body: { action: 'seed' } });
+      } catch (e) {
+        if (!/已經載入/.test(e.message)) { window.alert(e.message); btn.disabled = false; btn.textContent = '查看示範成果'; return; }
+      }
+      sessionStorage.setItem('sl.scope', 'all'); sessionStorage.removeItem('sl.real'); go(location.hash);
+    };
+    return h('div', { class: 'card demo-show' }, h('p', { style: 'margin:0 0 10px' }, msg),
+      h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, btn,
+        h('span', { class: 'muted small' }, d.demoLearners ? '已經有示範資料，不會重複建立。' : '會載入 10 位虛構學員與約 30 次練習紀錄，之後可在「學員成果」清除。')));
+  }
   function scopeTabs(d, scope) {
     return h('div', { class: 'seg scope-tabs', role: 'group', 'aria-label': '學員範圍' }, SCOPES.map(([k, label]) =>
       h('button', { type: 'button', class: `seg-btn${k === scope ? ' on' : ''}`, 'aria-pressed': String(k === scope), onclick: () => { sessionStorage.setItem('sl.scope', k); go(location.hash); } },
@@ -211,7 +227,14 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
   // ───────── 成效估算（前後測）─────────
   const dzLabel = (z) => (z == null ? '—' : Math.abs(z) < 0.2 ? '微小' : Math.abs(z) < 0.5 ? '小' : Math.abs(z) < 0.8 ? '中等' : '大');
   const signed = (v) => (v == null ? '—' : v > 0 ? `+${v}` : String(v));
-  const RELIA = { none: ['kind', '人數太少，不能算區間'], low: ['weak', '樣本少，只能當趨勢參考'], ok: ['acceptable', '樣本數尚可'] };
+  // 依資料產生的可靠度說明：直接說有幾位可比較、信賴區間和 0 的關係，不用「樣本數尚可」這種主觀詞
+  function reliaOf(p, unit = '位') {
+    if (!p.ci95) return ['kind', `只有 ${p.n} ${unit}可比較，人數太少，算不出信賴區間`];
+    const [lo, hi] = p.ci95;
+    const where = lo > 0 ? '在 0 以上' : hi < 0 ? '在 0 以下' : '包含 0';
+    const small = p.n < 8 ? '，樣本少只當趨勢參考' : '';
+    return [lo > 0 || hi < 0 ? 'acceptable' : 'weak', `${p.n} ${unit}可比較，95% 信賴區間${where}${small}`];
+  }
   function headline(p, what) {
     if (!p.n) return null;
     const gain = `${p.n} ${what}平均從 ${p.preMean} 分變成 ${p.postMean} 分（${signed(p.meanDiff)} 分），其中 ${p.improved} 個進步、${p.same} 個持平、${p.worse} 個退步。`;
@@ -225,16 +248,20 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
     const fl = d.firstLast; const rt = d.retry;
     const head = [supBar(sup), scopeTabs(d, scope)];
     const intro = '用學員自己的練習紀錄做前後比較：前測＝第一次正式演練，後測＝最近一次；另外看「同案例重練」。不是實驗，下方「怎麼看這些數字」說明限制。';
-    if (!d.learnerCount) return page('Effect Estimate', '成效估算', intro, ...head, realToggle(d), h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '這個範圍還沒有學員。請先到「學員成果」換個範圍，或載入示範資料。')));
+    if (!d.learnerCount) {
+      const why = realOnly() ? '「只看真實學員」目前沒有任何學員。' : scope === 'mine' ? '你的班還沒有學員。' : '這個範圍還沒有學員。';
+      return page('Effect Estimate', '成效估算', intro, ...head, realToggle(d), demoShowCard(d, `${why}想先看看前後測長什麼樣子，可以直接看示範成果（虛構資料）。`));
+    }
     const pairRow = (p) => h('tr', null, h('th', { scope: 'row' }, p.name, p.demo ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '示範') : null), h('td', null, p.label.replace(/^案例\s*/, '')),
       h('td', { class: 'num' }, String(p.pre)), h('td', { class: 'num' }, String(p.post)), h('td', { class: `num chg ${deltaClass(p.diff)}` }, signed(p.diff)));
     const curvePts = d.curve.map((c) => ({ y: c.mean, color: c.n >= 5 ? C.COLOR.teal : C.COLOR.warn, tip: `第 ${c.attempt} 次・平均 ${c.mean} 分・${c.n} 位學員` }));
     const axes = d.dims.filter((x) => x.n >= 2 && x.post != null).map((x) => ({ label: x.label, value: x.post / 100, display: `${Math.round(x.post)}%` }));
     const comparePre = d.dims.filter((x) => x.n >= 2 && x.post != null).map((x) => x.pre / 100);
-    const relia = RELIA[fl.reliability || 'none'];
+    const relia = reliaOf(fl, '位');
     return page('Effect Estimate', '成效估算', intro, ...head, realToggle(d),
-      d.demoCount ? h('div', { class: 'inline-callout warn' }, h('strong', null, `目前包含 ${d.demoCount} 位示範（虛構）學員`),
-        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '示範資料只用來展示畫面，不是真實成效。給評審看真實結果時，請勾選上方「只看真實學員」。')) : null,
+      h('p', { class: 'muted small scope-line', style: 'margin:6px 0' }, `目前範圍：${SCOPES.find(([k]) => k === scope)[1]}${realOnly() ? '・只看真實學員' : ''}　共 ${d.learnerCount} 位學員，其中 ${d.withTwoPlus} 位練過 2 次以上、可前後比較；${rt.n} 組同案例重練。`),
+      d.demoCount ? h('div', { class: 'inline-callout warn' }, h('strong', null, d.demoCount === d.learnerCount ? '以下全部是虛構示範資料，不是真實成效' : `目前包含 ${d.demoCount} 位示範（虛構）學員`),
+        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '示範資料只用來展示畫面。給評審看真實結果時，請勾選上方「只看真實學員」。')) : null,
       exportBar(scope, [['effect', '前後測 CSV'], ['learners', '學員成績 CSV'], ['sessions', '逐次演練 CSV']]),
       fl.n ? h('section', { class: 'result-dash', 'aria-label': '前後測結果' },
         h('div', { class: 'inline-callout' }, h('strong', null, '首次 vs 最近：'), h('span', null, ` ${headline(fl, '位學員')}`), ' ', h('span', { class: `chip ${relia[0]}` }, relia[1])),
@@ -251,8 +278,9 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
               h('td', { class: `num chg ${deltaClass(x.diff)}` }, signed(x.diff)))))), '每位學員第一次與最近一次的五維達成率平均')))
         : h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '還沒有人完成 2 次以上正式演練，暫時無法比較前後。請學員多練幾個案例。')),
       h('section', { class: 'card learning-panel' },
-        h('div', { class: 'panel-head' }, h('h2', null, '同案例重練（最乾淨的比較）')),
-        rt.n ? [h('p', null, headline(rt, '次重練')), h('p', { class: 'muted small' }, '同一個案例、同一位學員，原次演練 vs 重練分支。案例相同，所以案例難易不會影響差距；但只有選擇重練的人才有，而且重練時已看過上次的線索。'),
+        h('div', { class: 'panel-head' }, h('h2', null, '同案例重練')),
+        rt.n ? [h('p', null, headline(rt, '次重練'), ' ', h('span', { class: `chip ${reliaOf(rt, '組')[0]}` }, reliaOf(rt, '組')[1])),
+          h('p', { class: 'muted small' }, h('strong', null, '同一學員、同一案例，重練前已看過上次回饋。'), '原次演練 vs 重練分支；案例相同所以難易不影響差距，但只有選擇重練的人才有，差距也可能只是記得上次的線索。'),
           h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
             h('thead', null, h('tr', null, ['學員', '案例', '原次', '重練', '差'].map((t) => h('th', { scope: 'col' }, t)))), h('tbody', null, rt.pairs.map(pairRow))))]
           : h('p', { class: 'muted' }, '這個範圍還沒有重練紀錄。學員在回饋頁按「從這一輪重練」後，這裡就會出現同案例的前後比較。')),
@@ -291,7 +319,7 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
       h('button', { class: 'btn small ghost dark', type: 'button', onclick: (e) => copy(e.currentTarget) }, '複製成文字'),
       h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => window.print() }, '列印／存成 PDF'));
     const noprint = (n) => h('div', { class: 'no-print' }, n);
-    if (!d.learnerCount) return page('Class Report', '班級週報', intro, ...head, noprint(realToggle(d)), h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '這個範圍還沒有學員。請先到「學員成果」認領學員、換個範圍，或載入示範資料。')));
+    if (!d.learnerCount) return page('Class Report', '班級週報', intro, ...head, noprint(realToggle(d)), demoShowCard(d, `${realOnly() ? '「只看真實學員」目前沒有任何學員。' : '這個範圍還沒有學員。'}想先看看週報長什麼樣子，可以直接看示範成果（虛構資料）；也可以到「學員成果」認領學員。`));
     const nameOf = (x) => h('a', { href: `#/team/${x.id}` }, x.name);
     const list = (items, render, empty) => (items.length ? h('ul', { class: 'report-list' }, items.map(render)) : h('p', { class: 'muted small', style: 'margin:0' }, empty));
     const abilityRows = d.abilities.filter((a) => a.percent != null).map((a) => ({ label: a.label, value: a.percent / 100, display: `${a.percent}%` }));
