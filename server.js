@@ -19,6 +19,7 @@ const supervisors = require('./lib/supervisors');
 const { effect } = require('./lib/effect');
 const classReport = require('./lib/report').report;
 const exporter = require('./lib/export');
+const publicmode = require('./lib/publicmode');
 const { listCases, getCase, DATA_DIR } = require('./lib/cases');
 
 // 預設僅限本機。需要給同學透過隧道網址試用時，才以 ALLOW_TUNNEL_HOST=trycloudflare.com 額外放行該網域。
@@ -125,6 +126,25 @@ async function api(req, res, url) {
     }
   }
 
+  // 民眾體驗（不需要登入）：劇情腳本與簡化版櫃員演練。演練一律規則模式，且只給白名單內的情境。
+  if (parts[0] === 'public') {
+    if (method === 'GET' && parts[1] === 'scenarios' && parts.length === 2) return send(res, 200, publicmode.view());
+    if (method === 'POST' && parts[1] === 'sessions' && parts.length === 2) {
+      const { caseId } = await readBody(req);
+      if (typeof caseId !== 'string' || !publicmode.allowedCase(caseId)) throw new engine.HttpError(400, '民眾體驗沒有這個情境。');
+      store.prunePublic();
+      return send(res, 200, engine.publicSession(engine.createPublic(caseId)));
+    }
+    throw new engine.HttpError(404, '找不到。');
+  }
+
+  // 學員投稿（學員身分只是識別，沒有密碼）：描述新手法 → AI 上網查 → 腳本草稿，送主管覆核
+  if (parts[0] === 'student-drafts') {
+    if (method === 'POST' && parts.length === 1) return send(res, 201, learning.studentDraftView(await learning.generateStudentDraft(await readBody(req))));
+    if (method === 'GET' && parts.length === 1) return send(res, 200, { drafts: learning.studentDrafts(url.searchParams.get('learnerId') || '') });
+    throw new engine.HttpError(404, '找不到。');
+  }
+
   if (parts[0] === 'learners') {
     if (method === 'POST' && parts.length === 1) return send(res, 200, team.login(await readBody(req)));
     if (method === 'GET' && parts[2] === 'summary' && parts.length === 3) return send(res, 200, team.summary(parts[1], false));
@@ -200,7 +220,7 @@ async function api(req, res, url) {
       const { choice, rationale, review } = await readBody(req);
       engine.submitDecision(s, choice, rationale, review);
       await engine.ensureReview(s);
-      if (!coach.aiEnabled() && !s.coach) await coach.generate(s, true);
+      if (!s.public && !coach.aiEnabled() && !s.coach) await coach.generate(s, true);
       return send(res, 200, { session: engine.publicSession(s), feedback: engine.buildFeedback(s) });
     }
     if (parts[2] === 'coach' && parts.length <= 4) {
@@ -210,7 +230,7 @@ async function api(req, res, url) {
       }
       if (method === 'POST' && parts.length === 3) {
         const { offline } = await readBody(req);
-        const report = await coach.generate(s, offline === true);
+        const report = await coach.generate(s, offline === true || Boolean(s.public)); // 民眾演練不呼叫模型
         return send(res, 200, { report });
       }
       if (method === 'POST' && parts[3] === 'review') return send(res, 200, { report: coach.review(s, await readBody(req)) });

@@ -26,7 +26,7 @@
   // 主管身分：登入後存在 sessionStorage（關閉分頁就登出）。主管功能的路徑在第一次呼叫前先要求選名字（和 PIN）。
   const SUP_PATH = /^\/(team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|report|export)(\/|\?|$)/;
   const getSup = () => { try { return JSON.parse(sessionStorage.getItem('sl.sup') || 'null'); } catch { return null; } };
-  const supLogout = () => { sessionStorage.removeItem('sl.sup'); sessionStorage.removeItem('sl.pin'); };
+  const supLogout = () => { sessionStorage.removeItem('sl.sup'); sessionStorage.removeItem('sl.pin'); if (sessionStorage.getItem('sl.role') === 'supervisor') sessionStorage.removeItem('sl.role'); };
   let supPrompt = null;
   function supervisorLogin(message) {
     if (supPrompt) return supPrompt; // 同時多個請求只彈一次
@@ -58,8 +58,10 @@
             const me = await r.json().catch(() => ({}));
             if (!r.ok) { err.textContent = r.status === 401 ? 'PIN 不正確。' : (me.error || `登入失敗（${r.status}）`); pin.value = ''; pin.focus(); return; }
             sessionStorage.setItem('sl.sup', JSON.stringify({ id: me.id, name: me.name, admin: me.admin }));
+            sessionStorage.setItem('sl.role', 'supervisor');
             if (info.pinRequired) sessionStorage.setItem('sl.pin', pin.value.trim()); else sessionStorage.removeItem('sl.pin');
             close(resolve, me);
+            if (typeof refreshChrome === 'function') refreshChrome();
           } catch { err.textContent = '連線失敗，請再試一次。'; }
         });
         overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(reject, new Error('需要主管登入才能使用這個功能。')); });
@@ -380,6 +382,7 @@
     if (last) {
       try {
         const s = await api(`/sessions/${last}`);
+        if (s.public) throw new Error('public');
         resume = h('div', { class: 'resume' },
           h('span', null, `你有一個${s.status === 'finished' ? '已結案' : '進行中'}的演練（${s.caseLabel}${s.branchOf ? '・重練分支' : ''}）。`),
           h('span', null,
@@ -467,6 +470,240 @@
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
+  // ───────── 身分與導覽列：民眾（未登入）／學員／主管 ─────────
+  // 民眾只看得到「防詐情報」「民眾體驗」；學員多「情境演練」「我的成績」「教材工作臺」；主管多班級與教材審核相關頁面。
+  // 主管身分存在這個分頁（sessionStorage，關閉分頁就登出）；學員身分記在這台電腦（localStorage）。
+  function role() {
+    const r = sessionStorage.getItem('sl.role');
+    if (r === 'supervisor' && getSup()) return 'supervisor';
+    if (r === 'learner' && getLearner()) return 'learner';
+    if (!r && getLearner()) return 'learner';
+    return 'public';
+  }
+  const ALL_ROLES = ['public', 'learner', 'supervisor'];
+  const NAV = [
+    ['#/intel', '防詐情報', ALL_ROLES], ['#/public', '民眾體驗', ALL_ROLES],
+    ['#/', '情境演練', ['learner']], ['#/me', '我的成績', ['learner']],
+    ['#/team', '學員成果', ['supervisor']], ['#/effect', '成效估算', ['supervisor']], ['#/report', '班級週報', ['supervisor']],
+    ['#/research', '案例研究', ['supervisor']], ['#/organization', '組織能力', ['supervisor']],
+    ['#/learning', '教材工作臺', ['learner', 'supervisor']],
+  ];
+  const ROLE_NAME = { public: '民眾', learner: '學員', supervisor: '主管' };
+  const NEED = { me: ['learner'], team: ['supervisor'], effect: ['supervisor'], report: ['supervisor'], research: ['supervisor'], organization: ['supervisor'], learning: ['learner', 'supervisor'] };
+  function renderNav() {
+    const r = role();
+    const wrap = document.querySelector('.work-nav .wrap');
+    if (!wrap) return;
+    for (const a of [...wrap.querySelectorAll('a')]) a.remove();
+    const tail = wrap.querySelector('span');
+    for (const [href, label, roles] of NAV) {
+      if (!roles.includes(r)) continue;
+      const a = h('a', { href }, label);
+      if (tail) wrap.insertBefore(a, tail); else wrap.append(a);
+    }
+  }
+  function logout() {
+    const r = role();
+    if (r === 'learner') { localStorage.removeItem('drill.learner'); localStorage.removeItem(LS_KEY); }
+    if (r === 'supervisor') supLogout();
+    sessionStorage.removeItem('sl.role');
+    refreshChrome();
+    go('#/intel');
+  }
+  function renderAuth() {
+    const box = document.getElementById('auth-box');
+    if (!box) return;
+    clear(box);
+    const r = role();
+    const restartBtn = document.getElementById('restart-btn');
+    if (restartBtn) restartBtn.hidden = r === 'supervisor';
+    if (r === 'public') { box.append(h('button', { class: 'btn accent small', type: 'button', id: 'login-btn', onclick: () => openLogin('learner') }, '登入')); return; }
+    const who = r === 'learner' ? (getLearner() || {}).name : (getSup() || {}).name;
+    box.append(h('span', { class: 'who' }, `${ROLE_NAME[r]}：`, h('strong', null, who || '')),
+      h('button', { class: 'btn ghost small', type: 'button', id: 'logout-btn', onclick: logout }, '登出'));
+  }
+  function refreshChrome() { renderNav(); renderAuth(); }
+
+  function openLogin(initialTab = 'learner') {
+    if (document.querySelector('.sup-overlay')) return;
+    let tab = initialTab;
+    const overlay = h('div', { class: 'sup-overlay' });
+    const body = h('div', { class: 'login-body' });
+    const tabs = h('div', { class: 'login-tabs', role: 'tablist' });
+    const close = () => overlay.remove();
+    const done = (to) => { close(); refreshChrome(); go(to); if (location.hash === to) route(); };
+    async function learnerPane() {
+      const name = h('input', { id: 'login-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
+      const group = h('input', { id: 'login-group', maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
+      const err = h('p', { class: 'sup-err', role: 'alert' });
+      const hint = h('p', { class: 'muted small', style: 'margin:0' }, '成績會記在你的名下，主管看得到每位學員的練習成果。沒有密碼，資料只存在這台電腦。');
+      const form = h('form', { class: 'login-form', 'aria-label': '學員登入' }, hint,
+        h('label', null, '姓名 ', name), h('label', null, '組別 ', group), err,
+        h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以學員身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
+      api('/supervisors').then((x) => { hint.textContent += ` 想加入某位主管的班？組別填「${x.supervisors.map((m) => `${m.name}班`).join('」「')}」就會自動分班。`; }).catch(() => {});
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+        try {
+          const me = await api('/learners', { method: 'POST', body: { name: name.value, group: group.value } });
+          localStorage.setItem('drill.learner', JSON.stringify(me));
+          localStorage.removeItem(LS_KEY);
+          supLogout();
+          sessionStorage.setItem('sl.role', 'learner');
+          done('#/');
+        } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+      });
+      return form;
+    }
+    async function supervisorPane() {
+      let info;
+      try { info = await (await fetch('/api/supervisors')).json(); } catch { return h('p', { class: 'sup-err' }, '無法取得主管名單。'); }
+      const prev = getSup();
+      const select = h('select', { 'aria-label': '主管', id: 'login-sup' }, info.supervisors.map((x) => h('option', { value: x.id, selected: prev && prev.id === x.id ? true : null }, x.admin ? `${x.name}（管理員）` : x.name)));
+      const pin = h('input', { type: 'password', id: 'login-pin', autocomplete: 'off', placeholder: '主管 PIN', 'aria-label': '主管 PIN' });
+      const err = h('p', { class: 'sup-err', role: 'alert' });
+      const form = h('form', { class: 'login-form', 'aria-label': '主管登入' },
+        h('p', { class: 'muted small', style: 'margin:0' }, info.pinRequired ? '選你的名字並輸入你自己的 PIN。學員成果會依「我的班」分開看。' : '本機展示模式：選你的名字即可（沒有設定 PIN）。'),
+        h('label', null, '我是 ', select), info.pinRequired ? h('label', null, 'PIN ', pin) : null, err,
+        h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以主管身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (info.pinRequired && !/^[\x21-\x7e]+$/.test(pin.value.trim())) { err.textContent = 'PIN 只能用英文字母、數字和半形符號（不能有中文或空白）。'; pin.focus(); return; }
+        const headers = { 'x-supervisor': select.value };
+        if (info.pinRequired) headers['x-supervisor-pin'] = pin.value.trim();
+        try {
+          const r = await fetch('/api/supervisor/me', { headers });
+          const me = await r.json().catch(() => ({}));
+          if (!r.ok) { err.textContent = r.status === 401 ? 'PIN 不正確。' : (me.error || `登入失敗（${r.status}）`); pin.value = ''; pin.focus(); return; }
+          sessionStorage.setItem('sl.sup', JSON.stringify({ id: me.id, name: me.name, admin: me.admin }));
+          if (info.pinRequired) sessionStorage.setItem('sl.pin', pin.value.trim()); else sessionStorage.removeItem('sl.pin');
+          sessionStorage.setItem('sl.role', 'supervisor');
+          done('#/team');
+        } catch { err.textContent = '連線失敗，請再試一次。'; }
+      });
+      if (info.pinRequired) setTimeout(() => pin.focus(), 0);
+      return form;
+    }
+    async function show(next) {
+      tab = next;
+      clear(tabs);
+      for (const [key, label] of [['learner', '我是學員'], ['supervisor', '我是主管']]) {
+        tabs.append(h('button', { type: 'button', role: 'tab', class: `login-tab${tab === key ? ' on' : ''}`, 'aria-selected': tab === key ? 'true' : 'false', id: `login-tab-${key}`, onclick: () => show(key) }, label));
+      }
+      clear(body);
+      body.append(await (tab === 'learner' ? learnerPane() : supervisorPane()));
+    }
+    overlay.append(h('div', { class: 'sup-card login-card', role: 'dialog', 'aria-label': '登入' },
+      h('h2', null, '登入'), h('p', { class: 'muted small', style: 'margin:0' }, '不登入也能看「防詐情報」和「民眾體驗」。'), tabs, body));
+    overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.body.append(overlay);
+    show(tab);
+  }
+
+  // 沒登入或身分不符時顯示，不會偷偷導走：講清楚需要什麼身分
+  function renderGate(need) {
+    const names = need.map((x) => ROLE_NAME[x]).join('或');
+    clear($app);
+    put(h('div', { class: 'page' },
+      h('div', { class: 'card gate' },
+        h('h2', null, `這個頁面要用${names}身分登入`),
+        h('p', { class: 'muted' }, role() === 'public' ? '右上角可以登入。不登入也能使用「防詐情報」和「民眾體驗」。' : `你目前是${ROLE_NAME[role()]}身分，這個頁面不開放。請先登出，再用${names}身分登入。`),
+        h('div', { class: 'work-actions' },
+          h('button', { class: 'btn', type: 'button', id: 'gate-login', onclick: () => openLogin(need.includes('learner') ? 'learner' : 'supervisor') }, `用${names}身分登入`),
+          h('a', { class: 'btn ghost dark', href: '#/intel' }, '先看防詐情報')))));
+  }
+
+  // ───────── 民眾體驗（不需要登入）─────────
+  let publicDataP = null;
+  const loadPublic = () => { publicDataP = publicDataP || api('/public/scenarios'); publicDataP.catch(() => { publicDataP = null; }); return publicDataP; };
+  async function startPublic(caseId) {
+    if (starting) return;
+    starting = true;
+    try {
+      const s = await api('/public/sessions', { method: 'POST', body: { caseId } });
+      localStorage.setItem(LS_KEY, s.id);
+      go(`#/s/${s.id}`);
+    } catch (e) { toast(e.message); } finally { starting = false; }
+  }
+  const tipList = (tips) => h('ul', { class: 'pub-tips' }, tips.map((t) => h('li', null, t)));
+  const VERDICT = { good: ['✅ 很好', 'good'], ok: ['⚠️ 還可以更小心', 'ok'], bad: ['❌ 這樣有風險', 'bad'] };
+  const POINTS = { good: 2, ok: 1, bad: 0 };
+
+  function storyView(data, sc) {
+    let i = 0; let score = 0; const picks = [];
+    const root = h('div', { class: 'page pub-story' });
+    const max = sc.steps.length * 2;
+    function head(extra) {
+      return h('section', { class: 'workspace-title' }, h('div', { class: 'eyebrow' }, `情境劇情・${sc.tag}`), h('h1', null, sc.title), extra || h('p', null, sc.blurb));
+    }
+    function stepScreen() {
+      const st = sc.steps[i];
+      clear(root);
+      const fb = h('div', { class: 'pub-fb', hidden: true, role: 'status' });
+      const next = h('button', { class: 'btn', type: 'button', hidden: true, id: 'pub-next', onclick: () => { i += 1; if (i < sc.steps.length) stepScreen(); else endScreen(); } }, i === sc.steps.length - 1 ? '看結果與防範重點' : '下一步');
+      const opts = st.options.map((o, k) => h('button', { class: 'pub-opt', type: 'button', 'data-verdict': o.verdict, onclick: (ev) => {
+        if (picks[i] !== undefined) return;
+        picks[i] = k; score += POINTS[o.verdict];
+        const [label, cls] = VERDICT[o.verdict];
+        for (const b of root.querySelectorAll('.pub-opt')) { b.disabled = true; b.classList.toggle('picked', b === ev.currentTarget); }
+        fb.hidden = false; fb.className = `pub-fb ${cls}`; fb.replaceChildren(h('strong', null, label), h('p', null, o.feedback));
+        next.hidden = false; next.focus();
+      } }, o.text));
+      root.append(head(h('p', { class: 'muted' }, `第 ${i + 1} / ${sc.steps.length} 步`)),
+        h('div', { class: 'pub-scene card' }, st.scene.map((m) => h('div', { class: `pub-msg ${m.who === '情境' ? 'narr' : 'them'}` }, m.who === '情境' ? null : h('b', null, `${m.who}：`), m.text))),
+        h('h2', { class: 'pub-ask' }, st.ask), h('div', { class: 'pub-opts' }, opts), fb, h('div', { class: 'work-actions' }, next,
+          h('a', { class: 'btn ghost dark', href: '#/public' }, '離開')));
+    }
+    function endScreen() {
+      clear(root);
+      const pct = score / max;
+      const verdict = pct >= 0.8 ? '警覺心很高，很多關鍵時刻你都停得下來。' : pct >= 0.5 ? '有些地方做得不錯，也有幾個地方可以更小心。' : '這種手法很容易讓人一步步陷進去，不是你不夠聰明，看看下面的警訊就好。';
+      root.append(head(h('p', { class: 'muted' }, '體驗結束')),
+        h('div', { class: 'card pub-result' }, h('div', { class: 'pub-score' }, `${score} / ${max}`), h('p', null, verdict),
+          h('p', { class: 'muted small' }, '這只是教育用的互動體驗，不是正式評量。')),
+        h('section', { class: 'section' }, h('h2', null, '這種手法的警訊'), tipList(sc.redFlags)),
+        h('section', { class: 'section' }, h('h2', null, '怎麼預防'), tipList(sc.tips)),
+        h('div', { class: 'card pub-hotline' }, h('strong', null, `遇到可疑狀況，撥打 ${data.hotline}。`), h('span', { class: 'muted small' }, ' 不確定時先掛電話，自己查證。')),
+        h('div', { class: 'work-actions' },
+          h('button', { class: 'btn', type: 'button', id: 'pub-again', onclick: () => { i = 0; score = 0; picks.length = 0; stepScreen(); } }, '再玩一次'),
+          h('a', { class: 'btn ghost dark', href: '#/public' }, '回民眾體驗')));
+      window.scrollTo(0, 0);
+    }
+    stepScreen();
+    return root;
+  }
+
+  async function renderPublic(seq, scenarioId) {
+    const data = await loadPublic();
+    if (seq !== routeSeq) return;
+    clear($app);
+    if (scenarioId) {
+      const sc = data.scenarios.find((x) => x.id === scenarioId);
+      if (sc) { put(storyView(data, sc)); return; }
+    }
+    put(h('div', { class: 'page pub-home' },
+      h('section', { class: 'workspace-title work-home' },
+        h('div', { class: 'eyebrow' }, 'Public Experience'),
+        h('h1', null, '民眾防詐體驗'),
+        h('p', null, '不用登入。親身體會詐騙是怎麼一步一步靠近的，也看看銀行櫃員是怎麼在櫃檯幫你擋下來。所有人物與情境都是虛構的。')),
+      h('div', { class: 'mode-grid' },
+        h('section', { class: 'card pub-card', id: 'pub-story-card' },
+          h('div', { class: 'tag' }, '體驗一'), h('h2', null, '🎭 如果是你，會怎麼做？'),
+          h('p', null, '你是收到訊息、接到電話的人。每一步選你的做法，馬上看到風險在哪、該怎麼處理。'),
+          h('div', { class: 'pub-list' }, data.scenarios.map((sc) => h('a', { class: 'pub-item', href: `#/public/${sc.id}`, 'data-id': sc.id }, h('strong', null, sc.title), h('span', { class: 'muted small' }, sc.tag))))),
+        h('section', { class: 'card pub-card', id: 'pub-teller-card' },
+          h('div', { class: 'tag' }, '體驗二'), h('h2', null, '🏦 換你當銀行櫃員'),
+          h('p', null, '客人來櫃檯辦轉帳，你負責問清楚。問對問題才拿得到資訊，最後決定要不要放款。看看櫃員每天在做的事。客人可能被騙，也可能完全正常。'),
+          h('div', { class: 'pub-list' },
+            h('button', { class: 'pub-item', type: 'button', id: 'pub-random', onclick: () => startPublic('RANDOM') }, h('strong', null, '🎲 隨機客戶'), h('span', { class: 'muted small' }, '系統隨機抽一位客人')),
+            data.tellerCases.map((c) => h('button', { class: 'pub-item', type: 'button', 'data-case': c.id, onclick: () => startPublic(c.id) }, h('strong', null, c.label.replace(/^案例 C\d+：/, '')), h('span', { class: 'muted small' }, '固定情境')))),
+          h('p', { class: 'muted small' }, '民眾體驗使用固定規則模擬客人的回答，不需要登入，也不會記錄成績。'))),
+      h('section', { class: 'section' }, h('h2', null, '記住這幾件事'), tipList(data.universalTips),
+        h('div', { class: 'card pub-hotline' }, h('strong', null, `${data.hotline}：遇到可疑訊息或電話，先撥 165 問。`))),
+      h('p', { class: 'muted small' }, '想了解最近流行的詐騙手法與官方統計，請看 ', h('a', { href: '#/intel' }, '防詐情報'), '。')));
+  }
+
   let starting = false;
   async function startCase(caseId, persona = 'calm', taskId = null, reportByToast = false) {
     if (starting) return;
@@ -488,7 +725,7 @@
       else throw e;
     } finally { starting = false; }
   }
-  const views = window.shieldLabViews({ h, api, go, startCase });
+  const views = window.shieldLabViews({ h, api, go, startCase, getLearner });
   const teamViews = window.shieldTeamViews({ h, api, go, getSup, supLogout, supervisorLogin });
 
   async function restart() {
@@ -500,8 +737,9 @@
       catch (error) { if (!error.message.includes('找不到')) { toast(error.message); return; } }
     }
     localStorage.removeItem(LS_KEY);
-    sessionStorage.clear();
-    if (location.hash === '#/' || location.hash === '') route(); else location.hash = '#/';
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('revealed.')) sessionStorage.removeItem(k); // 只清揭曉紀錄，不要把登入身分一起清掉
+    const home = role() === 'public' ? '#/public' : '#/';
+    if (location.hash === home || (home === '#/' && location.hash === '')) route(); else location.hash = home;
   }
   document.getElementById('restart-btn').addEventListener('click', restart);
 
@@ -640,7 +878,7 @@
   let casesCache = null;
   const loadCases = () => { casesCache = casesCache || Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]); casesCache.catch(() => { casesCache = null; }); return casesCache; };
   function drillOptions(s) {
-    if (s.status !== 'active' || s.branchOf || s.taskId) return null;
+    if (s.status !== 'active' || s.branchOf || s.taskId || s.public) return null;
     const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型' }, h('option', { value: s.caseId }, s.random && s.caseId === 'RANDOM' ? RANDOM_LABEL : s.caseLabel));
     const personaSel = h('select', { id: 'opt-persona', 'aria-label': '客戶狀態' },
       PERSONAS.map(([v, l]) => h('option', { value: v, selected: v === s.personaKey ? true : null }, l)));
@@ -1120,6 +1358,13 @@
     return { root, load };
   }
 
+  // 民眾演練結案後：一般人怎麼預防（來自 /api/public/scenarios 的固定內容）
+  function publicTipsCard() {
+    const box = h('section', { class: 'section', id: 'pub-result-tips' }, h('h2', null, '一般人怎麼預防'));
+    loadPublic().then((d) => { box.append(tipList(d.universalTips), h('div', { class: 'card pub-hotline' }, h('strong', null, `遇到可疑狀況，撥打 ${d.hotline}。`)),
+      h('div', { class: 'work-actions' }, h('a', { class: 'btn', href: '#/public' }, '回民眾體驗，再試一個'))); }).catch(() => { box.append(h('p', { class: 'muted' }, '防範要點暫時載入失敗，請稍後再試。')); });
+    return box;
+  }
   async function renderResults(s) {
     clear($app);
     const fb = await api(`/sessions/${s.id}/feedback`);
@@ -1267,7 +1512,7 @@
     const parentLink = s.branchOf ? h('div', { class: 'banner branch' }, '這是重練分支的回饋。',
       ' ', h('a', { href: `#/compare/${s.branchOf}/${s.id}` }, '與原版本並排比較'), '　', h('a', { href: `#/s/${s.branchOf}` }, '回原版本')) : null;
 
-    const coach = views.coach(s, status?.shieldlabAI);
+    const coach = s.public ? { root: null, load() {} } : views.coach(s, status?.shieldlabAI);
     const dash = resultDashboard(fb, s);
     const zoneKids = [
       hero,
@@ -1277,7 +1522,7 @@
       reviewCard,
       h('section', { class: 'section', style: 'margin-top:0' }, h('h2', null, '關鍵時刻'), moments),
       h('section', { class: 'section', style: 'margin-top:0' }, timeline),
-      summary, coach.root,
+      summary, s.public ? null : coach.root, s.public ? publicTipsCard() : null,
       h('section', { class: 'section' }, h('h2', null, '你取得的資訊', h('span', { class: 'count' }, fb.obtained.length)),
         h('p', { class: 'muted small', style: 'margin:-4px 0 10px' }, '「客戶自述」只是客戶說的；「有佐證可核對」代表有資料可以對照。櫃員問過，或只在理由裡猜到，都不算取得。'),
         h('div', { class: 'fb-grid' }, gotList)),
@@ -1297,7 +1542,7 @@
 
     function doReveal({ animate }) {
       zone.hidden = false;
-      coach.load();
+      if (!s.public) coach.load();
       dash.load();
       revealBtn.hidden = true;
       suspense.textContent = '案情已揭曉。';
@@ -1407,14 +1652,20 @@
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
       const active = ['research', 'organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
-      const navKey = parts[0] === 'intel' ? 'intel' : active;
+      refreshChrome();
+      const navKey = parts[0] === 'intel' ? 'intel' : parts[0] === 'public' ? 'public' : active || (parts[0] === '' ? '' : '');
       for (const link of document.querySelectorAll('.work-nav a')) {
         if (link.getAttribute('href') === `#/${navKey}`) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
+      const r = role();
+      const need = NEED[parts[0]];
+      if (need && !need.includes(r)) { renderGate(need); return; }
       if (parts[0] === 'intel') { await renderIntel(seq); return; }
+      if (parts[0] === 'public') { await renderPublic(seq, parts[1]); return; }
+      if (!parts[0] && r !== 'learner') { go(r === 'supervisor' ? '#/team' : '#/intel'); return; }
       if (active) {
-        const view = await (views[active] || teamViews[active])(parts[1], status?.shieldlabAI, parts[2]);
+        const view = await ((active === 'learning' && r === 'learner' && views.studentWorkshop ? views.studentWorkshop : (views[active] || teamViews[active])))(parts[1], status?.shieldlabAI, parts[2]);
         if (seq === routeSeq) { clear($app); put(view); }
         return;
       }
@@ -1440,5 +1691,6 @@
   }
 
   window.addEventListener('hashchange', route);
+  refreshChrome();
   loadStatus().then(route);
 })();

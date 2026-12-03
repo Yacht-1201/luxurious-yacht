@@ -1,6 +1,6 @@
 'use strict';
 
-window.shieldLabViews = function ({ h, api, go, startCase }) {
+window.shieldLabViews = function ({ h, api, go, startCase, getLearner }) {
   const detail = (text) => h('p', { class: 'muted small' }, text);
   const button = (label, action, className = 'btn') => h('button', { class: className, type: 'button', onclick: action }, label);
   const date = (time) => new Date(time).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'short' });
@@ -130,6 +130,20 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
       panel('再練習任務', taskCards.length ? taskCards : detail('完成評量後，可依能力缺口建立任務。')));
   }
 
+  const SOURCE_KIND = { official: ['官方來源', 'fit'], news: ['新聞媒體', 'kind'], other: ['其他網站：未驗證', 'weak'] };
+  // AI 查到的資料：查證摘要、來源（標出官方／新聞／其他）、以及沒有上網查證時的警語
+  function researchBlock(research, { open = false } = {}) {
+    if (!research) return null;
+    return h('details', { class: 'fold research-block', open: open ? true : null }, h('summary', null, research.searched ? 'AI 查到的資料與來源' : 'AI 整理說明（沒有上網查證）'),
+      research.note ? h('div', { class: 'inline-callout warn' }, research.note) : null,
+      research.findings ? h('p', null, research.findings) : null,
+      research.sources && research.sources.length ? h('ul', { class: 'learning-list research-sources' }, research.sources.map((s) => {
+        const [label, cls] = SOURCE_KIND[s.kind] || SOURCE_KIND.other;
+        return h('li', null, h('span', { class: `chip ${cls}`, style: 'margin-right:6px' }, label), h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title || s.url));
+      })) : (research.searched ? detail('搜尋沒有留下可引用的來源。') : null),
+      detail('AI 的整理可能有誤，請對照來源。官方來源以 165 與政府網站為準。'));
+  }
+
   function draftEditor(draft, returnRoute) {
     const feedback = status();
     const el = (label, name, max, multiline = false) => {
@@ -163,7 +177,9 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
       });
     }
     return panel(draft.title, detail(`${draftStates[draft.status]} · 版本 ${draft.version} · 修訂 ${draft.revision} · ${{ llm: 'AI 草稿', bedrock: 'Bedrock 草稿' }[draft.mode] || '離線範本'} · ${draft.source_ref}`),
+      draft.submittedBy && h('p', { class: 'student-by' }, h('span', { class: 'chip kind' }, '學員投稿'), ` ${draft.submittedBy.name}${draft.submittedBy.group ? `（${draft.submittedBy.group}）` : ''}`),
       draft.sourceUrl && h('a', { href: draft.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, '開啟公開來源'),
+      researchBlock(draft.research, { open: draft.status === 'pending' }),
       draft.status === 'published' ? draftFacts(draft) : [h('h3', null, '已知事實（摘要所述）'), list(draft.knownFacts)],
       detail('以下為教材設計與待驗證假設。請確認來源、匿名性及情境一致性。'),
       draft.status === 'published' ? [detail(draft.public_context), h('h3', null, '學習目標'), list(draft.objectives),
@@ -189,15 +205,22 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
       go(returnRoute);
     });
     const drafts = [...data.drafts].reverse().filter((draft) => !taskId || draft.taskId === taskId);
+    const studentDrafts = drafts.filter((d) => d.submittedBy);
+    const ownDrafts = (taskId || originId) ? drafts : drafts.filter((d) => !d.submittedBy);
     const resetFeedback = status();
+    const studentQueue = !taskId && !originId && studentDrafts.length ? h('section', { class: 'student-queue', id: 'student-queue' },
+        h('h2', null, '學員投稿', h('span', { class: 'count' }, `${studentDrafts.filter((d) => d.status === 'pending').length} 待覆核 / 共 ${studentDrafts.length}`)),
+        detail('學員描述新手法，AI 查資料後整理的腳本草稿。請對照來源、確認匿名與內容後再發布，發布前學員看不到也練不到。'),
+        h('div', { class: 'learning-grid' }, studentDrafts.map((draft) => draftEditor(draft, returnRoute)))) : null;
     return page('Learning Loop', '教材工作臺', '教材依摘要或能力缺口建立。發布前可編修、退回或由人員覆核。',
+      studentQueue,
       !(taskId && drafts.some((draft) => draft.status !== 'returned')) && panel(taskId ? '依能力缺口生成延伸教材' : originId ? `從案例 ${originId} 建立教材` : '從匿名事件建立教材',
         (taskId || originId) && detail('草稿會連結來源案例。摘要未填時，以來源案例作為延伸練習的起點。'),
         h('div', { class: 'work-form' }, h('label', { class: 'work-field' }, '匿名事件摘要', summary),
           h('label', { class: 'work-field' }, '公開來源網址（選填）', source)),
         h('div', { class: 'work-actions' }, button(aiEnabled ? '以 AI 生成草稿' : '產生離線草稿', (event) => generate(false, event.currentTarget)),
           aiEnabled && button('改用離線範本', (event) => generate(true, event.currentTarget), 'btn ghost dark')), feedback),
-      drafts.length ? h('div', { class: 'learning-grid' }, drafts.map((draft) => draftEditor(draft, returnRoute))) : panel('尚無草稿', detail('建立草稿後可在這裡覆核。')),
+      ownDrafts.length ? h('div', { class: 'learning-grid' }, ownDrafts.map((draft) => draftEditor(draft, returnRoute))) : (studentDrafts.length && !taskId && !originId ? null : panel('尚無草稿', detail('建立草稿後可在這裡覆核。'))),
       h('details', { class: 'learning-panel' }, h('summary', null, '本機示範資料'),
         detail('清除本機演練、報告、草稿與學習任務。內建案例會保留。'),
         button('清除本機示範資料', (event) => {
@@ -205,7 +228,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
           action(event.currentTarget, resetFeedback, async () => {
             await api('/reset-demo', { method: 'POST', body: { confirm: 'RESET' } });
             localStorage.removeItem('drill.session');
-            sessionStorage.clear();
+            for (const k of Object.keys(sessionStorage)) if (k.startsWith('revealed.')) sessionStorage.removeItem(k);
             go('#/learning');
           });
         }, 'btn ghost dark'), resetFeedback));
@@ -289,5 +312,53 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
     }
   }
 
-  return { research, learning, organization, coach };
+  // ───────── 學員版教材工作臺：描述新手法 → AI 查資料 → 腳本草稿 → 主管審核 ─────────
+  const STUDENT_STATUS = { pending: ['待主管審核', 'kind'], returned: ['已退回，可修改後再投', 'weak'], published: ['已發布，可以演練', 'fit'] };
+  async function studentWorkshop(_ctx, aiEnabled) {
+    const learner = getLearner && getLearner();
+    if (!learner) return page('Student Workshop', '教材工作臺', '請先登入學員身分。', panel('需要登入', detail('右上角可以登入。')));
+    const desc = h('textarea', { id: 'sw-desc', rows: 5, maxlength: 800, placeholder: '例如：對方說是知名老師，加我進 LINE 群組帶單，先讓我小額提領成功，再要我加碼，最後說提領要先付保證金。' });
+    const feedback = status();
+    const progress = h('p', { class: 'muted small', role: 'status' });
+    const resultBox = h('div', { id: 'sw-result' });
+    const listBox = h('div', { id: 'sw-list' });
+    const submit = (offline, control) => action(control, feedback, async () => {
+      resultBox.replaceChildren();
+      progress.textContent = aiEnabled && !offline ? 'AI 正在上網查資料並整理腳本，通常需要 20～60 秒，請不要關閉這個頁面。' : '正在整理…';
+      try {
+        const d = await api('/student-drafts', { method: 'POST', body: { learnerId: learner.id, description: desc.value, offline } });
+        desc.value = '';
+        resultBox.replaceChildren(h('section', { class: 'card learning-panel sw-done' },
+          h('h2', null, '已送出給主管審核'), h('p', null, h('strong', null, d.title)),
+          researchBlock(d.research, { open: true }),
+          h('h3', null, '腳本草稿重點'), detail(d.public_context), detail(`客戶開場白：「${d.opening_message}」`), list(d.objectives || []),
+          detail('主管審核通過並發布後，你和其他學員就能演練這份教材。審核結果會顯示在下方「我的投稿」。')));
+        await loadList();
+      } finally { progress.textContent = ''; }
+    });
+    async function loadList() {
+      const { drafts } = await api(`/student-drafts?learnerId=${learner.id}`);
+      listBox.replaceChildren(drafts.length ? h('div', { class: 'learning-grid' }, drafts.map((d) => {
+        const [label, cls] = STUDENT_STATUS[d.status] || ['', 'kind'];
+        const fb = status();
+        return panel(d.title, h('p', { class: 'muted small' }, h('span', { class: `chip ${cls}` }, label), ` ${date(d.createdAt)}`),
+          detail(`你的描述：${d.summary}`),
+          d.review ? h('div', { class: 'inline-callout' }, h('strong', null, '主管回覆'), detail(d.review.note)) : null,
+          researchBlock(d.research),
+          d.status === 'published' ? [button('演練這份教材', (event) => action(event.currentTarget, fb, () => startCase(d.id))), fb] : null);
+      })) : detail('還沒有投稿。'));
+    }
+    await loadList();
+    return page('Student Workshop', '教材工作臺', '遇到新的詐騙手法？描述給我們，AI 會上網查資料、整理成演練腳本，交給主管審核。審核通過後，大家都能練。',
+      !aiEnabled ? h('div', { class: 'inline-callout warn' }, '目前沒有接通 AI：只會產生離線範本，不會上網查資料，主管需要自己補充內容。') : null,
+      panel('描述你遇到的新興手法',
+        h('div', { class: 'work-form' }, h('label', { class: 'work-field' }, '發生了什麼事？（請去掉姓名、電話、帳號、身分證字號）', desc)),
+        detail('寫得越具體越好：對方怎麼接觸、說了什麼、要求做什麼、有沒有催促或要求保密。AI 會用它查官方（165、警政署）與新聞的說明，但整理結果可能有誤，由主管審核把關。'),
+        h('div', { class: 'work-actions' }, button(aiEnabled ? '請 AI 查資料並整理成腳本' : '整理成腳本草稿', (event) => submit(false, event.currentTarget))),
+        progress, feedback),
+      resultBox,
+      h('h2', { style: 'margin-top:28px' }, '我的投稿'), listBox);
+  }
+
+  return { research, learning, organization, coach, studentWorkshop };
 };

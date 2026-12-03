@@ -621,3 +621,46 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .intel-group { border: 1px solid #d5deec; background: #f7f9fc; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .intel-group h3 { margin: 0; font-size: 16px; }
 .intel-group .btn { align-self: flex-start; margin-top: auto; }
+
+/* 登入、角色導覽、民眾體驗 */
+.auth-box { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: .88rem; }
+.auth-box .who strong { color: #ffd98a; }
+.top .btn.small { padding: 6px 12px; font-size: .84rem; }
+.login-card { width: min(420px, 100%); }
+.login-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+.login-tab { background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; font: inherit; font-weight: 650; color: #3d566a; cursor: pointer; }
+.login-tab.on { color: #136b63; border-color: #19877c; }
+.login-form { display: grid; gap: 10px; }
+.login-form label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.login-form input, .login-form select { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.card.gate { max-width: 560px; margin: 24px auto; text-align: center; }
+.card.gate .work-actions { justify-content: center; }
+.pub-card { display: flex; flex-direction: column; gap: 8px; }
+.pub-card h2 { margin: 0; }
+.pub-card .tag { font-size: .78rem; color: #136b63; font-weight: 700; }
+.pub-list { display: grid; gap: 8px; }
+.pub-item { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; text-decoration: none; color: inherit; background: #f7f9fc; border: 1px solid #d5deec; border-radius: 12px; padding: 10px 14px; font: inherit; cursor: pointer; }
+.pub-item:hover { border-color: #19877c; background: #eef7f5; }
+.pub-tips { margin: 6px 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.pub-hotline { margin-top: 10px; background: #fff8e8; border-color: #f0d79b; }
+.pub-scene { display: grid; gap: 10px; }
+.pub-msg { padding: 10px 14px; border-radius: 12px; background: #f1f5f9; }
+.pub-msg.them { background: #eaf4f2; border-left: 4px solid #19877c; }
+.pub-msg.narr { background: #f6f3ea; color: #4a4638; }
+.pub-ask { margin: 18px 0 8px; }
+.pub-opts { display: grid; gap: 8px; }
+.pub-opt { text-align: left; padding: 12px 14px; border: 1px solid #c7d4df; background: #fff; border-radius: 12px; font: inherit; cursor: pointer; }
+.pub-opt:hover:not(:disabled) { border-color: #19877c; background: #f2faf8; }
+.pub-opt:disabled { cursor: default; opacity: .65; }
+.pub-opt.picked { opacity: 1; border-width: 2px; border-color: #136b63; }
+.pub-fb { margin: 12px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid; }
+.pub-fb p { margin: 4px 0 0; }
+.pub-fb.good { background: #eaf7ef; border-color: #8cc9a1; }
+.pub-fb.ok { background: #fff8e8; border-color: #f0d79b; }
+.pub-fb.bad { background: #fdeeee; border-color: #e5a3a3; }
+.pub-score { font-size: 2.2rem; font-weight: 800; color: #136b63; }
+.student-queue { margin: 18px 0; }
+.student-queue h2 { display: flex; gap: 10px; align-items: baseline; }
+.research-block { margin: 8px 0; }
+.sw-done { border-left: 4px solid #19877c; }
+.student-by { margin: 4px 0; }
