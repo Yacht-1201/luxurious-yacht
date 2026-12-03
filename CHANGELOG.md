@@ -1,5 +1,10 @@
 # 修改紀錄
 
+## 2026-12-03｜可部署到 Render 產生公開連結
+
+- 伺服器偵測到 Render（`RENDER=true`）時改為對外監聽，並只放行 `RENDER_EXTERNAL_HOSTNAME`；其他主機可用 `HOST` 與 `PUBLIC_HOSTS` 設定。同源檢查、主管 PIN 限流依來源 IP 計算。本機預設行為不變（仍只限 127.0.0.1）。
+- README 新增「部署成公開連結（Render）」：網頁上設定金鑰與主管 PIN，不需終端機。
+
 ## 2026-12-03｜AI 全部改走 Anthropic API key
 
 - 供應商順序改為 Anthropic API key 優先：只要設了 `ANTHROPIC_API_KEY`，語意辨識、客戶台詞、英文／台語翻譯都走 Claude，不再需要 AWS。Bedrock 程式保留，只在沒有金鑰時使用。

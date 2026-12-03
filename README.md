@@ -40,6 +40,17 @@ SUPERVISOR_PINS=大遊艇:<PIN1>,黃以甯:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PI
 
 PIN 不要提交到 GitHub，也不要含逗號、冒號、中文或空白。另可設 `SUPERVISOR_PIN` 作為總管 PIN。學員演練不需要 PIN。
 
+### 部署成公開連結（Render）
+
+不需要終端機，全部在 [Render](https://render.com) 網頁上操作：
+
+1. 註冊 Render 後按 **New → Web Service**，選 **Public Git Repository**，貼上本 repo 網址。
+2. Runtime 選 Node，Build Command 填 `npm install`，Start Command 填 `npm start`，Instance Type 選 Free。
+3. 在 **Environment Variables** 加入：`ANTHROPIC_API_KEY`（金鑰）、`SUPERVISOR_PINS`（主管 PIN，格式見上節）、`NODE_VERSION`＝`22`。
+4. 按 Deploy，完成後頁面上方的 `https://….onrender.com` 就是連結。
+
+伺服器偵測到 Render 會自動對外開放並只放行該網址。免費方案閒置 15 分鐘會休眠，下次開啟需等約一分鐘；休眠或重新部署後，演練紀錄與學員資料會清空（展示前可在主管頁重新載入示範資料）。其他主機可用 `HOST=0.0.0.0` 搭配 `PUBLIC_HOSTS=你的網域` 達成相同效果。
+
 ### 接通 AI（Anthropic API key）
 
 在專案資料夾建立 `.env`（已被 gitignore，不會提交），設定範本在 [.env.example](.env.example)：
