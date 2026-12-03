@@ -1,4 +1,5 @@
 'use strict';
+process.env.LOAD_TEST_FIXTURE_CASES = '1'; // A／B 示範案例只留作測試素材
 
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -74,7 +75,7 @@ test('離線端對端 API：演練 → 覆核 → 缺口 → 草稿 → 發布 �
   const { call, stop } = await activate(t, 3360, file, { FORCE_MOCK: '1' });
   assert.deepEqual(await call('GET', '/api/analytics'), { count: 0, groups: [], tasks: [] });
   const cases = await call('GET', '/api/cases');
-  assert.equal(cases.length, 20);
+  assert.equal(cases.length, 21);
   assert.ok(cases.every((c) => !('category' in c) && !('private_context' in c)));
 
   const s = await call('POST', '/api/sessions', { caseId: 'S02', persona: 'hurried' });
@@ -155,7 +156,7 @@ test('離線端對端 API：演練 → 覆核 → 缺口 → 草稿 → 發布 �
   assert.equal(restarted.tasks[0].caseId, pending.id);
   await fresh.call('POST', '/api/reset-demo', { confirm: false }, 400);
   await fresh.call('POST', '/api/reset-demo', { confirm: 'RESET' });
-  assert.equal((await fresh.call('GET', '/api/cases')).length, 20);
+  assert.equal((await fresh.call('GET', '/api/cases')).length, 21);
   assert.equal((await fresh.call('GET', '/api/analytics')).count, 0);
 });
 

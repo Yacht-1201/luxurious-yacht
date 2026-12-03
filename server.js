@@ -2,6 +2,7 @@
 // ShieldLab 單機 HTTP 伺服器。
 const http = require('node:http');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 
 const store = require('./lib/store');
@@ -9,12 +10,41 @@ const engine = require('./lib/engine');
 const llm = require('./lib/llm');
 const coach = require('./lib/coach');
 const learning = require('./lib/learning');
+const threat = require('./lib/threat');
+const team = require('./lib/team');
+const { history } = require('./lib/history');
+const translate = require('./lib/translate');
+const demo = require('./lib/demo');
+const supervisors = require('./lib/supervisors');
+const { effect } = require('./lib/effect');
+const exporter = require('./lib/export');
 const { listCases, getCase, DATA_DIR } = require('./lib/cases');
 
 const HOST = '127.0.0.1';
 // 預設僅限本機。需要給同學透過隧道網址試用時，才以 ALLOW_TUNNEL_HOST=trycloudflare.com 額外放行該網域。
 const TUNNEL_SUFFIX = (process.env.ALLOW_TUNNEL_HOST || '').trim().toLowerCase().replace(/^\./, '');
 const PORT = Number(process.env.PORT) || 3000;
+// 主管 PIN（選用）：設定後，主管功能（組織能力、教材覆核、學員成果、收錄新手法、清除資料）都需要 PIN。
+// 對外開放（隧道網址）給學員試用時務必設定，例如 SUPERVISOR_PINS=大遊艇:<PIN1>,黃以甯:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PIN4> npm start。
+const SUPERVISOR_ROUTES = new Set(['analytics', 'history', 'team', 'research', 'drafts', 'tasks', 'reset-demo', 'threat-feed', 'demo-data', 'supervisor', 'effect', 'export']);
+// 輸入錯誤 PIN 的限流「依來源分開算」：一個人亂猜只會鎖到他自己，不會讓正確的主管也登不進去（否則任何同學都能癱瘓主管登入）。
+// 來源以 Cloudflare 隧道帶來的 cf-connecting-ip 為準（外部無法偽造），沒有就用連線位址。
+const pinFails = new Map(); // 來源 → { n, until }
+const clientKey = (req) => String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || 'local');
+// 主管身分：請求帶 x-supervisor（主管 id）與 x-supervisor-pin。驗證邏輯在 lib/supervisors.js。
+function requireSupervisor(req) {
+  const key = clientKey(req);
+  const rec = pinFails.get(key) || { n: 0, until: 0 };
+  if (Date.now() < rec.until) throw new engine.HttpError(429, '輸入錯誤次數過多，請一分鐘後再試。');
+  const sup = supervisors.resolve(String(req.headers['x-supervisor'] || ''), req.headers['x-supervisor-pin']);
+  if (sup) { pinFails.delete(key); req.supervisor = sup; return sup; }
+  rec.n += 1;
+  if (rec.n >= 8) { rec.until = Date.now() + 60000; rec.n = 0; }
+  if (pinFails.size > 500) for (const [k, v] of pinFails) if (Date.now() >= v.until && v.n === 0) pinFails.delete(k);
+  pinFails.set(key, rec);
+  throw new engine.HttpError(401, '需要主管 PIN。');
+}
+if (TUNNEL_SUFFIX && !supervisors.authRequired()) console.warn('[警告] 已開放公開網址，但沒有設定 SUPERVISOR_PINS／SUPERVISOR_PIN：任何拿到網址的人都能進入主管功能。');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -65,13 +95,47 @@ function mustSession(id) {
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // 去掉 "api"
   const method = req.method;
+  if (SUPERVISOR_ROUTES.has(parts[0])) requireSupervisor(req);
+  if (parts[0] === 'reset-demo' && !req.supervisor.admin) throw new engine.HttpError(403, '清除全部資料只有管理員能做。');
+
+  // 主管名單（公開，不含 PIN）：登入畫面用；學員登入頁也用它顯示可加入的班級
+  if (method === 'GET' && parts[0] === 'supervisors' && parts.length === 1) return send(res, 200, { supervisors: supervisors.list(), pinRequired: supervisors.authRequired() });
+  if (method === 'GET' && parts[0] === 'supervisor' && parts[1] === 'me' && parts.length === 2) return send(res, 200, { ...req.supervisor, admin: !!req.supervisor.admin });
 
   if (method === 'GET' && parts[0] === 'status' && parts.length === 1) return send(res, 200, { ...llm.status(), shieldlabAI: coach.aiEnabled() });
   if (method === 'GET' && parts[0] === 'cases' && parts.length === 1) {
-    // 選案畫面只給代號，不含任何案情
-    return send(res, 200, listCases());
+    // 選案畫面只給代號，不含任何案情；langs 是這個情境目前可選的客戶語言
+    return send(res, 200, listCases().map((c) => ({ ...c, langs: translate.langsFor(getCase(c.id)) })));
+  }
+  if (parts[0] === 'demo-data' && parts.length === 1) {
+    if (method === 'POST') {
+      const { action } = await readBody(req);
+      if (action === 'seed') return send(res, 200, await demo.seed());
+      if (action === 'clear') return send(res, 200, demo.clear());
+      throw new engine.HttpError(400, '未知的操作。');
+    }
   }
 
+  if (parts[0] === 'learners') {
+    if (method === 'POST' && parts.length === 1) return send(res, 200, team.login(await readBody(req)));
+    if (method === 'GET' && parts[2] === 'summary' && parts.length === 3) return send(res, 200, team.summary(parts[1], false));
+  }
+  // 成效估算與 CSV 匯出：scope（mine／unclaimed／all）與 demo（exclude＝不含示範學員）
+  const demoParam = url.searchParams.get('demo') === 'exclude' ? 'exclude' : 'include';
+  if (parts[0] === 'effect' && method === 'GET' && parts.length === 1) return send(res, 200, effect(req.supervisor, url.searchParams.get('scope') || 'all', demoParam));
+  if (parts[0] === 'export' && method === 'GET' && parts.length === 2) {
+    const make = exporter.KINDS[parts[1]];
+    if (!make) throw new engine.HttpError(404, '沒有這種匯出。');
+    const name = { learners: '學員成績', sessions: '逐次演練紀錄', effect: '前後測' }[parts[1]];
+    const csv = make(req.supervisor, url.searchParams.get('scope') || 'all', demoParam);
+    return send(res, 200, csv, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`ShieldLab-${name}.csv`)}` });
+  }
+  if (parts[0] === 'team' && method === 'GET' && parts.length === 1) return send(res, 200, team.overview(req.supervisor, url.searchParams.get('scope') || 'all'));
+  if (parts[0] === 'team' && method === 'POST' && parts[2] === 'owner' && parts.length === 3) return send(res, 200, team.setOwner(req.supervisor, parts[1], await readBody(req)));
+  if (parts[0] === 'team' && method === 'GET' && parts.length === 2) return send(res, 200, team.summary(parts[1], true));
+  if (parts[0] === 'threat-intel' && method === 'GET' && parts.length === 1) return send(res, 200, threat.view());
+  if (parts[0] === 'threat-feed' && method === 'POST' && parts.length === 1) return send(res, 201, threat.addItem(await readBody(req)));
+  if (parts[0] === 'history' && method === 'GET' && parts.length === 1) return send(res, 200, history());
   if (parts[0] === 'research' && method === 'GET' && parts.length === 1) return send(res, 200, learning.research());
   if (parts[0] === 'analytics' && method === 'GET' && parts.length === 1) return send(res, 200, learning.analytics());
   if (parts[0] === 'drafts') {
@@ -88,7 +152,7 @@ async function api(req, res, url) {
 
   if (parts[0] === 'sessions') {
     if (method === 'POST' && parts.length === 1) {
-      const { caseId, persona, taskId } = await readBody(req);
+      const { caseId, persona, taskId, learnerId, lang } = await readBody(req);
       if (taskId) {
         const task = learning.taskFor(taskId);
         if (!task || task.caseId !== caseId) throw new engine.HttpError(409, '案例已變更，請從再練習任務開啟。');
@@ -96,7 +160,10 @@ async function api(req, res, url) {
         if (task.retrainSessionId) return send(res, 200, engine.publicSession(mustSession(task.retrainSessionId)));
       }
       if (!getCase(caseId)) throw new engine.HttpError(404, '找不到這個案例。');
-      return send(res, 200, engine.publicSession(engine.create(caseId, persona, taskId || null)));
+      if (learnerId != null && !store.learners().some((l) => l.id === learnerId)) throw new engine.HttpError(404, '找不到這位學員，請重新輸入姓名。');
+      const created = engine.create(caseId, persona, taskId || null, learnerId || null, lang || 'zh');
+      await engine.translateOpening(created);
+      return send(res, 200, engine.publicSession(created));
     }
     const s = mustSession(parts[1]);
     if (method === 'GET' && parts.length === 2) return send(res, 200, engine.publicSession(s));
@@ -198,6 +265,7 @@ if (require.main === module) {
   server.listen(PORT, HOST, () => {
     const st = llm.status();
     console.log(`銀行臨櫃防詐演練已啟動：http://localhost:${PORT}`);
+    for (const msg of supervisors.startupNotes()) console.warn(msg);
     console.log(`目前模式：${st.label}`);
   });
 }

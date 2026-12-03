@@ -1,0 +1,29 @@
+{
+  "_說明": "客戶台詞的共用翻譯（客戶風格開場白、請你說清楚、系統固定回覆等）。個別案例的翻譯放在該案例 JSON 的 translations 欄位。台語為台語漢字書寫，用字僅供參考。",
+  "en": {
+    "這個我剛剛說過了，": "I already said this earlier. ",
+    "我再說一次，": "Let me say it again: ",
+    "我剛才有說過，": "I said this just now: ",
+    "如果我沒記錯，": "If I remember right, ",
+    "我等一下還有事，想快一點辦好。": "I have something to do afterwards, so I'd like this done quickly.",
+    "我有點緊張，可以慢慢跟我說嗎？": "I'm a little nervous. Could you take it slowly with me?",
+    "你可以說得具體一點嗎？": "Could you be more specific?",
+    "我有點趕，你要先確認哪一件事？": "I'm in a bit of a rush. Which thing do you need to confirm first?",
+    "我有點緊張，可以一次問一件事嗎？": "I'm a bit nervous. Could you ask one thing at a time?",
+    "不好意思，我不太確定你想問什麼，可以問得具體一點嗎？": "Sorry, I'm not sure what you're asking. Could you be more specific?",
+    "我可以回答跟這次臨櫃業務有關的問題。": "I can answer questions related to this counter service."
+  },
+  "tw": {
+    "這個我剛剛說過了，": "這个我拄才講過矣，",
+    "我再說一次，": "我閣講一擺，",
+    "我剛才有說過，": "我拄才有講過，",
+    "如果我沒記錯，": "若是我無記毋著，",
+    "我等一下還有事，想快一點辦好。": "我等一下仔閣有代誌，想欲緊辦好。",
+    "我有點緊張，可以慢慢跟我說嗎？": "我有淡薄仔絚張，會當慢慢仔共我講無？",
+    "你可以說得具體一點嗎？": "你敢會當講較清楚咧？",
+    "我有點趕，你要先確認哪一件事？": "我有淡薄仔趕，你欲先確認佗一件代誌？",
+    "我有點緊張，可以一次問一件事嗎？": "我有淡薄仔絚張，敢會當一擺問一件？",
+    "不好意思，我不太確定你想問什麼，可以問得具體一點嗎？": "歹勢，我無啥確定你想欲問啥物，敢會當問較清楚咧？",
+    "我可以回答跟這次臨櫃業務有關的問題。": "我會當回答佮這擺臨櫃業務有關的問題。"
+  }
+}

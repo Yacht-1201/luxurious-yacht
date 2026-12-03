@@ -36,8 +36,48 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
     h('section', { class: 'workspace-title' }, h('div', { class: 'eyebrow' }, label), h('h1', null, title),
       h('p', null, subtitle)), contents);
 
+  // ───────── 歷史總結圖表（少字、看趨勢）─────────
+  const LEVEL_NAME = { fit: '防詐守門員', acceptable: '穩健櫃員', weak: '還需更多證據', unfit: '需重新評估' };
+  const dashCard = (title, node, caption, wide) => h('div', { class: `dash-card${wide ? ' wide' : ''}` },
+    h('h3', null, title), node, caption ? h('p', { class: 'muted small dash-cap' }, caption) : null);
+
+  function historyDashboard(hist) {
+    const C = window.shieldCharts;
+    const tile = (num, cap) => h('div', { class: 'kpi' }, h('strong', null, num), h('span', null, cap));
+    const trend = hist.sessions.map((x) => ({
+      y: x.score, color: C.LEVEL_COLOR[x.level] || C.COLOR.navy,
+      tip: `第 ${hist.sessions.indexOf(x) + 1} 次・${x.label}・${x.score} 分・${LEVEL_NAME[x.level] || ''}${x.retry ? '（重練）' : ''}`,
+    }));
+    const abilities = hist.abilities.filter((a) => a.ratio != null);
+    const caseRows = hist.cases.slice(0, 8).map((r) => ({
+      label: r.label.replace(/^案例\s*/, ''), value: r.average, display: `${r.average} 分・${r.runs} 次`, color: r.average >= 80 ? C.COLOR.good : r.average >= 65 ? C.COLOR.teal : r.average >= 40 ? C.COLOR.warn : C.COLOR.bad,
+    }));
+    const weakest = abilities.length ? abilities.reduce((a, b) => (a.ratio <= b.ratio ? a : b)) : null;
+    return h('section', { class: 'result-dash history-dash', 'aria-label': '歷史圖表' },
+      h('div', { class: 'kpi-row five' },
+        tile(String(hist.count), '完成演練'),
+        tile(hist.averageScore == null ? '—' : String(hist.averageScore), '平均分數'),
+        tile(hist.bestScore == null ? '—' : String(hist.bestScore), '最高分'),
+        tile(hist.keyRate == null ? '—' : `${hist.keyRate}%`, '關鍵資訊取得率'),
+        tile(hist.averageTurns == null ? '—' : String(hist.averageTurns), '平均提問輪數')),
+      h('div', { class: 'dash-grid' },
+        dashCard('成績趨勢', C.line({ points: trend, yMax: 100, width: 560, height: 230, xLabel: '第幾次演練', label: '成績趨勢' }), '圓點顏色＝評等；滑過可看案例', true),
+        dashCard('處置評等分布', C.donut({
+          label: '處置評等分布', centerText: String(hist.count), centerSub: '次演練',
+          parts: [
+            { label: LEVEL_NAME.fit, value: hist.levels.fit, color: C.COLOR.good }, { label: LEVEL_NAME.acceptable, value: hist.levels.acceptable, color: C.COLOR.teal },
+            { label: LEVEL_NAME.weak, value: hist.levels.weak, color: C.COLOR.warn }, { label: LEVEL_NAME.unfit, value: hist.levels.unfit, color: C.COLOR.bad },
+          ],
+        }), '依每次結案的處置評估'),
+        dashCard('各案例平均分', C.hbars({ rows: caseRows, max: 100, width: 560, labelW: 190, valueW: 100, label: '各案例平均分' }), '最多顯示 8 個案例', true),
+        abilities.length ? dashCard('五維能力', C.radar({
+          label: '五維能力雷達圖',
+          axes: abilities.map((a) => ({ label: a.label, value: a.ratio, display: `${a.mean}/${a.weight}` })),
+        }), weakest ? `相對最弱：${weakest.label}（${abilities[0] ? `依 ${weakest.samples} 份評量` : ''}）` : '') : null));
+  }
+
   async function organization() {
-    const data = await api('/analytics');
+    const [data, hist] = await Promise.all([api('/analytics'), api('/history')]);
     const taskCards = data.tasks.map((task) => {
       const feedback = status();
       const stage = (label, value, href) => h('li', null, h('strong', null, label),
@@ -69,10 +109,10 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
           [['已完成評量', group.count], ['納入均分', group.scored], ['待人工覆核', group.pending]].map(([label, value]) =>
             h('div', null, h('strong', null, value), h('span', null, label)))),
         detail(`${date(group.start)} ～ ${date(group.end)}｜案例版本 ${group.cases.join('、')}`),
-        group.scored ? h('table', { class: 'metrics' },
+        group.scored ? h('details', { class: 'fold' }, h('summary', null, '各能力均分明細'), h('table', { class: 'metrics' },
           h('thead', null, h('tr', null, h('th', { scope: 'col' }, '能力'), h('th', { scope: 'col' }, '均分'), h('th', { scope: 'col' }, '達成比例'))),
           h('tbody', null, group.averages.map((d) => h('tr', null, h('th', { scope: 'row' }, d.label), h('td', null, `${d.mean} / ${d.weight}`),
-            h('td', null, h('meter', { min: 0, max: d.weight, value: d.mean, 'aria-label': d.label })))))) :
+            h('td', null, h('meter', { min: 0, max: d.weight, value: d.mean, 'aria-label': d.label }))))))) :
           detail('目前沒有可納入均分的評量。請先完成有效對話或覆核待確認報告。'),
         group.pendingReports?.length > 0 && h('ul', { class: 'learning-list' }, group.pendingReports.map((report) =>
           h('li', null, h('a', { href: `#/s/${report.id}` }, `覆核 ${report.caseId} v${report.caseVersion} 的評量`)))),
@@ -84,6 +124,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
           })), feedback));
     });
     return page('Organization Intelligence', '組織能力', '以本機合成演練報告彙整學習需求。資料只代表這些練習，無法推論個人或分行表現。',
+      hist.count ? historyDashboard(hist) : null,
       groups.length ? h('div', { class: 'learning-grid' }, groups) :
         panel('尚無評量', detail('完成一次演練並產出評量後，這裡會顯示本次資料。'), link('#/', '前往演練')),
       panel('再練習任務', taskCards.length ? taskCards : detail('完成評量後，可依能力缺口建立任務。')));
@@ -213,7 +254,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
         h('p', null, '改進建議 · ', d.improvement));
       content.append(h('div', { class: 'coach-head' }, h('strong', null, `${shown.score} / 100`),
         detail(`${modelLabel[report.mode]} · 規準 v${report.rubricVersion} · 案例 v${report.caseVersion} · ${report.review ? '已人工覆核' : report.reviewRequired ? '待人工覆核' : '可人工覆核'}`)),
-        h('div', { 'aria-label': '目前評量分級' }, shown.dimensions.map(result)));
+        h('details', { class: 'fold' }, h('summary', null, '展開五維逐字證據與改進建議'), h('div', { 'aria-label': '目前評量分級' }, shown.dimensions.map(result))));
       if (report.review) content.append(detail(`覆核理由 · ${report.review.note}`),
         h('details', { class: 'coach-review' }, h('summary', null, `查看原始評量 · ${report.score} 分`),
           h('div', { 'aria-label': '原始評量分級' }, report.dimensions.map(result))));

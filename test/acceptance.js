@@ -1,4 +1,5 @@
 'use strict';
+process.env.LOAD_TEST_FIXTURE_CASES = '1'; // A／B 示範案例只留作測試素材
 // 驗收腳本：啟動真的伺服器，從 HTTP API 走完整流程。執行：npm test
 const { spawn } = require('node:child_process');
 const http = require('node:http');
@@ -61,10 +62,10 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.match(st.label, /規則模擬模式/);
       assert.match(st.label, /未接通 AI/);
     });
-    await test('選案包含原有 A／B、擴充的 C01–C12 和六個合成情境，名稱不透露答案，不含分類或私有內容', async () => {
+    await test('選案包含原有 A／B、擴充的 C01–C13 和六個合成情境，名稱不透露答案，不含分類或私有內容', async () => {
       const r = await api.call('GET', '/cases');
       assert.deepEqual(r.json.slice(0, 2).map((c) => c.label), ['案例 A', '案例 B']);
-      assert.deepEqual(r.json.map((c) => c.id), ['A', 'B', ...Array.from({ length: 12 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`), 'S01', 'S02', 'S03', 'S04', 'S05', 'S06']);
+      assert.deepEqual(r.json.map((c) => c.id), ['A', 'B', ...Array.from({ length: 13 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`), 'S01', 'S02', 'S03', 'S04', 'S05', 'S06']);
       for (const c of r.json) assert.ok(!/疑似|正常|詐騙|無法證實/.test(c.label), `選案名稱洩漏答案：${c.label}`);
       assert.ok(r.json.every((c) => c.version === 1 && c.sourceType === 'synthetic'));
       for (const forbidden of ['電話', '訂房', '旅費', 'clues', 'disclosure', 'private_context', 'category']) assert.ok(!r.text.includes(forbidden), `選案資料洩漏：${forbidden}`);

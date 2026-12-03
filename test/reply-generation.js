@@ -1,4 +1,5 @@
 'use strict';
+process.env.LOAD_TEST_FIXTURE_CASES = '1'; // A／B 示範案例只留作測試素材
 // v2：Bedrock 生成客戶台詞的驗收（用假的 AWS SDK，不連網、不用 AWS 額度）。
 // 驗證：預設不生成、開啟後每輪 2 次呼叫、送給模型的提示不含未揭露線索、
 //       洩漏檢查會擋下並退回預寫台詞、生成失敗時降級。

@@ -23,15 +23,75 @@
     }
     return e;
   }
-  async function api(path, opts = {}) {
+  // 主管身分：登入後存在 sessionStorage（關閉分頁就登出）。主管功能的路徑在第一次呼叫前先要求選名字（和 PIN）。
+  const SUP_PATH = /^\/(team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|export)(\/|\?|$)/;
+  const getSup = () => { try { return JSON.parse(sessionStorage.getItem('sl.sup') || 'null'); } catch { return null; } };
+  const supLogout = () => { sessionStorage.removeItem('sl.sup'); sessionStorage.removeItem('sl.pin'); };
+  let supPrompt = null;
+  function supervisorLogin(message) {
+    if (supPrompt) return supPrompt; // 同時多個請求只彈一次
+    supPrompt = (async () => {
+      let info;
+      try { info = await (await fetch('/api/supervisors')).json(); } catch { throw new Error('無法取得主管名單。'); }
+      return new Promise((resolve, reject) => {
+        const prev = getSup();
+        const select = h('select', { 'aria-label': '主管', id: 'sup-select' }, info.supervisors.map((x) => h('option', { value: x.id, selected: prev && prev.id === x.id }, x.admin ? `${x.name}（管理員）` : x.name)));
+        const pin = h('input', { type: 'password', id: 'sup-pin', autocomplete: 'off', placeholder: '主管 PIN', 'aria-label': '主管 PIN' });
+        const err = h('p', { class: 'sup-err', role: 'alert' }, message || '');
+        const close = (fn, v) => { overlay.remove(); supPrompt = null; fn(v); };
+        const form = h('form', { class: 'sup-card', 'aria-label': '主管登入' },
+          h('h2', null, '主管登入'),
+          h('p', { class: 'muted small' }, info.pinRequired ? '選你的名字並輸入你自己的 PIN。學員成果會依「我的班」分開看。' : '本機展示模式：選你的名字即可（沒有設定 PIN）。'),
+          h('label', null, '我是 ', select), info.pinRequired ? h('label', null, 'PIN ', pin) : null, err,
+          h('div', { class: 'sup-actions' },
+            h('button', { class: 'btn', type: 'submit' }, '登入'),
+            h('button', { class: 'btn ghost dark', type: 'button', onclick: () => close(reject, new Error('需要主管登入才能使用這個功能。')) }, '取消')));
+        const overlay = h('div', { class: 'sup-overlay' }, form);
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = select.value;
+          if (info.pinRequired && !/^[\x21-\x7e]+$/.test(pin.value.trim())) { err.textContent = 'PIN 只能用英文字母、數字和半形符號（不能有中文或空白）。'; pin.focus(); return; }
+          const headers = { 'x-supervisor': id };
+          if (info.pinRequired) headers['x-supervisor-pin'] = pin.value.trim();
+          try {
+            const r = await fetch('/api/supervisor/me', { headers });
+            const me = await r.json().catch(() => ({}));
+            if (!r.ok) { err.textContent = r.status === 401 ? 'PIN 不正確。' : (me.error || `登入失敗（${r.status}）`); pin.value = ''; pin.focus(); return; }
+            sessionStorage.setItem('sl.sup', JSON.stringify({ id: me.id, name: me.name, admin: me.admin }));
+            if (info.pinRequired) sessionStorage.setItem('sl.pin', pin.value.trim()); else sessionStorage.removeItem('sl.pin');
+            close(resolve, me);
+          } catch { err.textContent = '連線失敗，請再試一次。'; }
+        });
+        overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(reject, new Error('需要主管登入才能使用這個功能。')); });
+        document.body.append(overlay);
+        (info.pinRequired ? pin : select).focus();
+      });
+    })().finally(() => { supPrompt = null; });
+    return supPrompt;
+  }
+  async function api(path, opts = {}, retried = false) {
+    const isSup = SUP_PATH.test(path);
+    if (isSup && !getSup()) await supervisorLogin();
+    const pin = sessionStorage.getItem('sl.pin');
+    const sup = getSup();
+    const headers = {};
+    if (opts.body) headers['content-type'] = 'application/json';
+    if (isSup && sup) headers['x-supervisor'] = sup.id;
+    if (isSup && pin && /^[\x21-\x7e]+$/.test(pin)) headers['x-supervisor-pin'] = pin; // 標頭只能放半形字元；其他視為失效，讓伺服器回 401 重新登入
     const res = await fetch(`/api${path}`, {
       signal: AbortSignal.timeout(90000),
       method: opts.method || 'GET',
-      headers: opts.body ? { 'content-type': 'application/json' } : undefined,
+      headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
+    if (opts.blob && res.ok) return res.blob(); // 檔案下載（CSV）
     let data = null;
     try { data = await res.json(); } catch { /* ignore */ }
+    if (res.status === 401 && isSup) {
+      supLogout();
+      if (!retried) { await supervisorLogin('登入已失效或 PIN 不正確，請重新登入。'); return api(path, opts, true); }
+      throw new Error('需要正確的主管 PIN 才能使用這個功能。');
+    }
     if (!res.ok) throw new Error((data && data.error) || `請求失敗（${res.status}）`);
     return data;
   }
@@ -55,6 +115,44 @@
     'mock-fallback': '模型連線失敗，本輪改用規則模擬',
     guarded: '超出演練範圍',
   };
+
+  // ───────── 客戶語言與語音 ─────────
+  const LANGS = { zh: '國語', en: 'English', tw: '台語' };
+  const speech = window.shieldSpeech || { canSpeak: false, canListen: false, speakable: () => false, speak() {}, stop() {}, listen: () => null, hasVoice: () => false };
+  const getLang = () => { const v = localStorage.getItem('drill.lang'); return LANGS[v] ? v : 'zh'; };
+  const autoSpeakOn = () => localStorage.getItem('drill.tts') === '1';
+
+  // 括號裡的動作描述（例如（他看向旁邊））用淡色斜體顯示，朗讀時略過
+  function speechNodes(text) {
+    return String(text).split(/([（(][^）)]*[）)])/).filter(Boolean)
+      .map((part) => (/^[（(]/.test(part) ? h('em', { class: 'act-note' }, part) : part));
+  }
+  function speakBtn(text, lang, mood) {
+    if (!speech.speakable(lang)) return null;
+    return h('button', {
+      class: 'speak-btn', type: 'button', title: '朗讀這句話', 'aria-label': '朗讀這句話',
+      onclick: () => {
+        if (!speech.hasVoice(lang)) toast(`這台裝置找不到${LANGS[lang]}語音，可能沒有聲音，請改用文字閱讀。`);
+        speech.speak(text, lang, mood);
+      },
+    }, '🔊');
+  }
+  // 客戶說的一句話：說外語時，外語在上、中文翻譯字幕在下；國語就直接顯示
+  function customerBubble(reply, foreign, lang, mood) {
+    if (foreign) {
+      return h('div', { class: 'bubble foreign-bubble' },
+        h('div', { class: 'say', lang: lang === 'tw' ? 'nan-TW' : 'en' }, speechNodes(foreign.text), ' ', speakBtn(foreign.text, lang, mood)),
+        h('div', { class: 'subtitle' }, h('span', { class: 'sub-tag' }, '中文翻譯'), speechNodes(reply)));
+    }
+    return h('div', { class: 'bubble' },
+      h('div', { class: 'say' }, speechNodes(reply), ' ', speakBtn(reply, 'zh', mood)),
+      lang && lang !== 'zh' ? h('div', { class: 'subtitle' }, `（這句暫時沒有${LANGS[lang]}版本，先用國語顯示）`) : null);
+  }
+  // 朗讀客戶剛說的這一句（外語版優先；台語沒有語音就不念）
+  function speakTurn(t, mood) {
+    const lang = t.foreign ? t.lang : 'zh';
+    speech.speak(t.foreign ? t.foreign.text : t.reply, lang, mood);
+  }
 
   function stateChip(state, label) { return h('span', { class: `chip ${state}` }, label); }
   function keyChip() { return h('span', { class: 'chip key' }, '★ 關鍵資訊'); }
@@ -194,8 +292,134 @@
   }
 
   // ───────── 選案 ─────────
+  const dashCard = (title, node, caption) => h('div', { class: 'dash-card' },
+    h('h3', null, title), node, caption ? h('p', { class: 'muted small dash-cap' }, caption) : null);
+
+  function rankPanel(intel) {
+    const C = window.shieldCharts;
+    let idx = 0;
+    const body = h('div', { class: 'dash-grid two' });
+    const tabs = h('div', { class: 'seg', role: 'group', 'aria-label': '統計期間' });
+    const draw = () => {
+      const p = intel.periods[idx];
+      clear(body);
+      const rows = (list) => list.map((r, i) => ({ ...r, color: i === 0 ? C.COLOR.navy : C.COLOR.teal }));
+      body.append(
+        dashCard('受理件數前五名', C.hbars({ rows: rows(p.byCount), label: `${p.label}受理件數前五名`, valueW: 80 }), '占當期受理詐欺案件比例'),
+        dashCard('財損前五名', C.hbars({ rows: rows(p.byLoss), label: `${p.label}財損前五名`, valueW: 130 }), '占當期財物損失比例（2025 全年另附金額）'));
+      [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === idx));
+    };
+    intel.periods.forEach((p, i) => tabs.append(h('button', { class: 'seg-btn', type: 'button', onclick: () => { idx = i; draw(); } }, p.label)));
+    draw();
+    return h('section', { class: 'section rank-panel', 'aria-label': '官方詐騙排行' },
+      h('div', { class: 'panel-head' },
+        h('h2', null, '官方統計：最多人受害的詐騙手法'), tabs),
+      body,
+      h('p', { class: 'muted small' }, '資料來源：',
+        h('a', { href: intel.source.url, target: '_blank', rel: 'noopener noreferrer' }, `${intel.source.publisher}「${intel.source.name}」`),
+        `（收錄日 ${intel.source.retrievedAt}）。${intel.source.note}`));
+  }
+
+  function feedPanel(intel, personaSel) {
+    const todayCount = intel.feed.filter((i) => i.date === intel.today).length;
+    const itemEl = (it) => {
+      let act;
+      if (!it.draft) {
+        act = h('button', { class: 'btn small', type: 'button', onclick: async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true; b.textContent = '生成中…';
+          try {
+            await api('/drafts', { method: 'POST', body: { summary: it.summary, sourceUrl: it.sourceUrl } });
+            toast('已產生教材草稿，請到「教材工作臺」覆核後發布。');
+            route();
+          } catch (err) { toast(err.message); b.disabled = false; b.textContent = '轉成演練草稿'; }
+        } }, '轉成演練草稿');
+      } else if (it.draft.status === 'published') {
+        act = h('button', { class: 'btn small accent', type: 'button', onclick: () => startCase(it.draft.id, personaSel.value, null, true) }, '開始演練 →');
+      } else {
+        act = h('a', { class: 'btn small ghost dark', href: '#/learning' }, '草稿待覆核 → 前往發布');
+      }
+      return h('article', { class: `feed-item${it.date === intel.today ? ' today' : ''}` },
+        h('div', { class: 'feed-top' },
+          h('span', { class: 'chip kind' }, it.date === intel.today ? `今日 ${it.date}` : it.date),
+          it.type ? h('span', { class: 'chip key' }, it.type) : null,
+          h('span', { class: `chip ${it.sourceKind === 'news' ? 'weak' : 'fit'}` }, it.sourceKind === 'news' ? '新聞來源' : '官方來源'),
+          it.draft ? h('span', { class: `chip ${it.draft.status === 'published' ? 'fit' : 'weak'}` }, it.draft.status === 'published' ? '已上架' : '待覆核') : null),
+        h('strong', null, it.title),
+        h('p', { class: 'muted small feed-sum' }, it.summary),
+        h('div', { class: 'feed-act' },
+          h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'), act));
+    };
+
+    const form = h('form', { class: 'work-form feed-form' });
+    const inp = (label, name, props) => h('label', { class: 'work-field' }, label, h(props.tag || 'input', { name, ...props.attrs }));
+    form.append(
+      inp('標題', 'title', { attrs: { maxlength: 60, required: true, placeholder: '例如：假客服結合釣魚連結' } }),
+      inp('手法類型（選填）', 'type', { attrs: { maxlength: 30, placeholder: '例如：網路購物' } }),
+      inp('收錄日期', 'date', { attrs: { type: 'date', value: intel.today } }),
+      inp('來源網址（官方或新聞媒體）', 'sourceUrl', { attrs: { type: 'url', required: true, maxlength: 600, placeholder: 'https://… 官方 .gov.tw 或主要新聞媒體' } }),
+      inp('資料期間（選填）', 'period', { attrs: { maxlength: 40, placeholder: '例如：2026 年 11 月統計' } }),
+      inp('匿名事實摘要', 'summary', { tag: 'textarea', attrs: { rows: 3, maxlength: 1200, required: true, placeholder: '用自己的話摘要手法與受害情境。不要貼詐騙話術原文、也不要放個資。' } }),
+      h('div', { class: 'work-actions' }, h('button', { class: 'btn', type: 'submit' }, '收錄這則新手法')),
+      h('p', { class: 'muted small' }, '收錄後仍須按「轉成演練草稿」，並由你在教材工作臺覆核發布，學員才看得到演練。'));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      try {
+        await api('/threat-feed', { method: 'POST', body: Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])) });
+        toast('已收錄。');
+        route();
+      } catch (err) { toast(err.message); btn.disabled = false; }
+    });
+
+    const shown = intel.feed.slice(0, 4);
+    const rest = intel.feed.slice(4);
+    return h('section', { class: 'section feed-panel', 'aria-label': '每日新型手法' },
+      h('div', { class: 'panel-head' },
+        h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
+        h('span', { class: 'muted small' }, `更新日 ${intel.feed[0]?.date || intel.today}`)),
+      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體；新聞只當線索，請自己改寫成匿名摘要並對照官方。每一則都要經你覆核發布，才會變成可演練的案例。'),
+      h('div', { class: 'feed-grid' }, shown.map(itemEl)),
+      rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(itemEl))) : null,
+      h('details', { class: 'feed-add' }, h('summary', null, '＋ 收錄今天的新手法'), form));
+  }
+
+  const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
+  function learnerCard() {
+    const l = getLearner();
+    if (l) {
+      return h('div', { class: 'learner-bar' },
+        h('span', null, '👤 學員：', h('strong', null, l.name), l.group ? `（${l.group}）` : '', l.className ? h('span', { class: 'chip kind', style: 'margin-left:8px' }, `${l.className} 的班`) : null),
+        h('span', null, h('a', { class: 'btn small ghost dark', href: '#/me' }, '我的成績'), ' ',
+          h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { localStorage.removeItem('drill.learner'); localStorage.removeItem(LS_KEY); route(); } }, '切換學員')));
+    }
+    const name = h('input', { id: 'learner-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
+    const group = h('input', { maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
+    // 組別填主管的名字（可加「班」）會自動加入那位主管的班；名單來自公開的 /api/supervisors
+    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' });
+    api('/supervisors').then((r) => { classHint.textContent = `想加入某位主管的班？組別填「${r.supervisors.map((x) => `${x.name}班`).join('」「')}」就會自動分班；不填也可以，之後主管能認領你。`; }).catch(() => { classHint.remove(); });
+    const form = h('form', { class: 'learner-form' },
+      h('strong', null, '先告訴我你是誰'),
+      h('p', { class: 'muted small', style: 'margin:2px 0 8px' }, '成績會記在你的名下，主管可以看到每位學員的練習成果。資料只存在這台電腦，沒有密碼。'),
+      classHint,
+      h('div', { class: 'learner-row' }, name, group, h('button', { class: 'btn', type: 'submit' }, '開始練習')));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      try {
+        const me = await api('/learners', { method: 'POST', body: { name: name.value, group: group.value } });
+        localStorage.setItem('drill.learner', JSON.stringify(me));
+        localStorage.removeItem(LS_KEY);
+        route();
+      } catch (err) { toast(err.message); btn.disabled = false; }
+    });
+    return form;
+  }
+
   async function renderSelect(seq) {
-    const cases = await api('/cases');
+    const [cases, intel] = await Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]);
     const last = localStorage.getItem(LS_KEY);
     let resume = null;
     if (last) {
@@ -212,19 +436,52 @@
     clear($app);
     const persona = h('select', { id: 'persona-select' },
       [['calm', '沉穩'], ['hurried', '趕時間'], ['nervous', '緊張']].map(([value, label]) => h('option', { value }, label)));
+    const langSel = h('select', { id: 'lang-select', onchange: () => localStorage.setItem('drill.lang', langSel.value) },
+      Object.entries(LANGS).map(([value, label]) => h('option', { value, selected: value === getLang() ? true : null }, label)));
+    const card = (c, tag) => h('button', { class: 'case-card', type: 'button', onclick: () => startCase(c.id, persona.value, null, true) },
+      h('div', { class: 'tag' }, tag || `合成情境 · v${c.version}`),
+      h('strong', null, c.label),
+      (c.langs || []).length > 1
+        ? h('div', { class: 'langs' }, c.langs.filter((l) => l !== 'zh').map((l) => h('span', { class: 'chip lang' }, l === 'en' ? 'EN' : '台語')))
+        : null,
+      h('span', { class: 'go' }, '開始演練 →'));
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    const used = new Set();
+    const grid = (list, tag) => h('div', { class: 'case-grid' }, list.map((c) => card(c, tag)));
+    const sections = [];
+    if (intel) {
+      for (const g of intel.groups) {
+        const list = g.caseIds.map((id) => byId.get(id)).filter(Boolean);
+        if (!list.length) continue;
+        list.forEach((c) => used.add(c.id));
+        sections.push(h('section', { class: 'case-group' },
+          h('div', { class: 'cg-head' }, h('h3', null, g.title),
+            h('div', { class: 'rank-chips' }, g.ranks.map((r) => h('span', { class: 'chip kind' }, /非官方/.test(r) ? r : `官方 ${r}`)))),
+          h('p', { class: 'muted small' }, g.blurb), grid(list)));
+      }
+    }
+    const fresh = cases.filter((c) => c.id.startsWith('D-'));
+    fresh.forEach((c) => used.add(c.id));
+    const others = cases.filter((c) => !used.has(c.id));
+    const freshSection = fresh.length ? h('section', { class: 'case-group fresh' },
+      h('div', { class: 'cg-head' }, h('h3', null, '最新上架的新型手法'), h('span', { class: 'chip fit' }, '已覆核')), grid(fresh, `新型手法 · 已覆核`)) : null;
     put(h('div', { class: 'page' },
       resume,
+      learnerCard(),
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Simulation Lab'),
         h('h1', null, '讓每一次防詐事件，成為整家銀行的下一堂課。'),
         h('p', null, 'ShieldLab 是受控式 AI 防詐組織學習平台。從案例演練的逐字證據找出能力缺口，再由主管覆核新教材並安排再練。')),
+      intel ? rankPanel(intel) : null,
+      intel ? feedPanel(intel, persona) : null,
       h('div', { class: 'exercise-head' }, h('h2', null, '選擇訓練案例'),
-        h('label', { for: 'persona-select' }, '客戶風格', persona)),
-      h('div', { class: 'case-grid' }, cases.map((c) =>
-        h('button', { class: 'case-card', type: 'button', onclick: () => startCase(c.id, persona.value, null, true) },
-          h('div', { class: 'tag' }, `合成情境 · v${c.version}`),
-          h('strong', null, c.label),
-          h('span', { class: 'go' }, '開始演練 →')))),
+        h('div', { class: 'exercise-opts' },
+          h('label', { for: 'persona-select' }, '客戶風格', persona),
+          h('label', { for: 'lang-select' }, '客戶語言', langSel))),
+      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一組都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。客戶說英文或台語時，畫面會附中文翻譯字幕；英文可以朗讀，台語只顯示文字（瀏覽器沒有台語語音，用字僅供參考）。'),
+      freshSection,
+      intel ? sections : grid(cases),
+      intel && others.length ? h('details', { class: 'case-more' }, h('summary', null, `更多情境（${others.length}）`), grid(others)) : null,
       h('section', { class: 'section', style: 'margin-top:8px' },
         h('h2', null, '怎麼玩'),
         h('div', { class: 'steps' },
@@ -242,17 +499,26 @@
   let starting = false;
   async function startCase(caseId, persona = 'calm', taskId = null, reportByToast = false) {
     if (starting) return;
+    const learner = getLearner();
+    if (!learner && !taskId) {
+      toast('請先在上方輸入你的名字，成績才會記到你名下。');
+      const box = document.getElementById('learner-name');
+      if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+      return;
+    }
     starting = true;
     try {
-      const s = await api('/sessions', { method: 'POST', body: { caseId, persona, taskId } });
+      const s = await api('/sessions', { method: 'POST', body: { caseId, persona, taskId, learnerId: learner ? learner.id : undefined, lang: taskId ? 'zh' : getLang() } });
       localStorage.setItem(LS_KEY, s.id);
       go(`#/s/${s.id}`);
     } catch (e) {
+      if (/找不到這位學員/.test(e.message)) { localStorage.removeItem('drill.learner'); route(); }
       if (reportByToast) toast(e.message);
       else throw e;
     } finally { starting = false; }
   }
   const views = window.shieldLabViews({ h, api, go, startCase });
+  const teamViews = window.shieldTeamViews({ h, api, go, getSup, supLogout, supervisorLogin });
 
   async function restart() {
     const id = localStorage.getItem(LS_KEY);
@@ -275,7 +541,7 @@
       who, bubble, extra);
   }
 
-  function turnEl(t, { withFork = false, onFork, isNew = false } = {}) {
+  function turnEl(t, { withFork = false, onFork, isNew = false, mood } = {}) {
     const frag = document.createDocumentFragment();
     frag.append(
       msgEl('teller', {
@@ -286,7 +552,7 @@
       msgEl('customer', {
         id: `reply-${t.id}`, inherited: t.inherited,
         who: h('div', { class: 'who' }, '客戶', ENGINE_TAG[t.engine] ? h('span', { class: 'chip engine' }, ENGINE_TAG[t.engine]) : null),
-        bubble: h('div', { class: 'bubble' }, t.reply),
+        bubble: customerBubble(t.reply, t.foreign, t.lang, mood),
         extra: [
           t.gained.length ? h('div', { class: `gain${isNew ? ' new' : ''}` }, h('span', { class: 'muted' }, '本輪新取得：'),
             t.gained.map((g) => h('span', { class: `chip ${g.key ? 'key' : 'kind'}` }, `${g.key ? '★ ' : ''}${g.title}`))) : null,
@@ -298,7 +564,7 @@
   }
 
   function openingEl(s) {
-    return msgEl('customer', { who: h('div', { class: 'who' }, '客戶'), bubble: h('div', { class: 'bubble' }, s.opening) });
+    return msgEl('customer', { who: h('div', { class: 'who' }, '客戶'), bubble: customerBubble(s.opening, s.openingForeign, s.lang, s.persona) });
   }
 
   const inheritedCount = (s) => s.turns.filter((t) => t.inherited).length;
@@ -342,7 +608,7 @@
 
     const log = h('div', { class: 'chat-log', id: 'chat-log', role: 'log', 'aria-label': '對話紀錄' });
     log.append(openingEl(s));
-    s.turns.forEach((t, i) => log.append(turnEl(t, { isNew: incremental && i === s.turns.length - 1 })));
+    s.turns.forEach((t, i) => log.append(turnEl(t, { isNew: incremental && i === s.turns.length - 1, mood: s.persona })));
 
     const input = h('textarea', {
       id: 'q-input', maxlength: '200', rows: '2', 'aria-label': '你要問客戶的話',
@@ -350,8 +616,51 @@
     });
     const sendBtn = h('button', { class: 'btn accent', type: 'submit' }, '送出提問');
     const counter = h('span', { class: 'muted small' }, `已問 ${s.turns.length - inheritedCount(s)} 輪（可問到 ${s.maxTurns} 輪）`);
+    // 語音輸入（櫃員用講的，辨識國語）與自動朗讀客戶；瀏覽器不支援時整列不顯示
+    const MIC_ERR = {
+      'not-allowed': '瀏覽器沒有麥克風權限，請在網址列允許麥克風，或改用打字。',
+      'service-not-allowed': '瀏覽器沒有麥克風權限，請在網址列允許麥克風，或改用打字。',
+      'audio-capture': '找不到麥克風，請改用打字。',
+      network: '語音辨識需要連網，請改用打字。',
+    };
+    let rec = null;
+    const mic = speech.canListen ? h('button', {
+      class: 'btn small ghost dark mic-btn', type: 'button', 'aria-pressed': 'false',
+      title: '用講的提問（辨識國語）。Chrome 會把聲音送到 Google 辨識；演練內容皆為虛構。',
+    }, '🎤 用講的') : null;
+    function stopMic() {
+      const r = rec; rec = null;
+      if (r) { try { r.stop(); } catch { /* 已停止 */ } }
+      if (mic) { mic.classList.remove('on'); mic.setAttribute('aria-pressed', 'false'); mic.textContent = '🎤 用講的'; }
+    }
+    if (mic) {
+      mic.addEventListener('click', () => {
+        if (rec) { stopMic(); return; }
+        if (input.disabled) return;
+        speech.stop();
+        const base = input.value.trim();
+        mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); mic.textContent = '⏺ 聆聽中…（再按一次停止）';
+        rec = speech.listen({
+          onText: (text) => { input.value = ((base ? `${base} ` : '') + text).slice(0, 200); },
+          onEnd: (err) => {
+            stopMic();
+            if (err && err !== 'no-speech' && err !== 'aborted') toast(MIC_ERR[err] || '語音辨識沒有成功，請改用打字。');
+            input.focus();
+          },
+        });
+        if (!rec) stopMic();
+      });
+    }
+    const autoSpeak = speech.canSpeak ? h('label', { class: 'auto-speak' },
+      h('input', {
+        type: 'checkbox', checked: autoSpeakOn() ? true : null,
+        onchange: (e) => { localStorage.setItem('drill.tts', e.target.checked ? '1' : '0'); if (!e.target.checked) speech.stop(); },
+      }), ' 自動朗讀客戶') : null;
+    const voiceBar = mic || autoSpeak ? h('div', { class: 'voice-bar' }, mic, autoSpeak,
+      h('span', { class: 'muted small' }, s.lang === 'tw' ? '台語沒有語音，只顯示文字。' : '')) : null;
     const form = h('form', { class: 'composer' },
       input,
+      voiceBar,
       h('div', { class: 'composer-row' },
         h('details', { class: 'hint-box' },
           h('summary', null, '不知道怎麼問？'),
@@ -367,6 +676,7 @@
       const text = input.value.trim();
       if (!text) { toast('請先輸入問題。'); input.focus(); return; }
       if (lastRequest?.text !== text) lastRequest = { text, clientMessageId: globalThis.crypto.randomUUID() };
+      stopMic(); speech.stop();
       sendBtn.disabled = true; input.disabled = true;
       log.append(msgEl('teller', { id: 'pending-q', who: h('div', { class: 'who' }, '你（櫃員）'), bubble: h('div', { class: 'bubble' }, text) }));
       const waitLabel = h('span', { class: 'tl' }, '客戶思考中…');
@@ -413,9 +723,15 @@
       stripEl(s),
       h('div', { class: 'chat-head' },
         h('strong', null, `${s.caseLabel}${s.branchOf ? '・重練分支' : ''}`),
-        h('span', { class: 'muted small' }, `v${s.caseVersion} · 客戶風格 ${s.persona}`)),
+        h('span', { class: 'muted small' }, `v${s.caseVersion} · 客戶風格 ${s.persona}`),
+        s.lang !== 'zh' ? h('span', { class: 'chip kind' }, s.lang === 'en' ? 'English・附中文翻譯' : '台語・附中文翻譯，用字僅供參考') : null),
       s.introduction && h('p', { class: 'chat-context' }, s.introduction),
       log, form);
+    // 這一輪是剛問完的新回覆，而且學員有開自動朗讀：念出來（台語沒有語音，不念）
+    if (incremental && autoSpeakOn()) {
+      const last = s.turns[s.turns.length - 1];
+      if (last && !last.inherited) speakTurn(last, s.persona);
+    }
 
     // 側欄：證據儀表 + 已取得資訊 + 提交判斷
     const clueList = s.obtained.length
@@ -496,6 +812,8 @@
   function jumpTo(turnId) {
     const el = document.getElementById(`turn-${turnId}`);
     if (!el) return;
+    const fold = el.closest('details');
+    if (fold) fold.open = true;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     for (const id of [`turn-${turnId}`, `reply-${turnId}`]) {
       const n = document.getElementById(id);
@@ -564,6 +882,77 @@
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     }, 'image/png');
+  }
+
+  // ───────── 結算儀表（圖表，少字）─────────
+  function resultDashboard(fb, s) {
+    const C = window.shieldCharts;
+    const ev = fb.evaluation;
+    const col = C.LEVEL_COLOR[ev.level] || C.COLOR.teal;
+    const keyGot = fb.obtained.filter((o) => o.key).length;
+    const keyTotal = keyGot + fb.pending.filter((p) => p.key).length;
+    const otherGot = fb.obtained.length - keyGot;
+    const otherTotal = otherGot + fb.pending.filter((p) => !p.key).length;
+    const tl = fb.timeline;
+    const count = { key: 0, gain: 0, missed: 0, flag: 0, none: 0 };
+    for (const t of tl) {
+      if (t.gained.some((g) => g.key)) count.key += 1;
+      else if (t.gained.length) count.gain += 1;
+      else if (t.missed) count.missed += 1;
+      else if (t.vague || t.repeated) count.flag += 1;
+      else count.none += 1;
+    }
+    // 客戶耐心走勢：與演練中壓力條相同的算法（每問 −3，模糊／重複再各 −8）
+    let patience = 100;
+    const pts = tl.map((t) => {
+      patience = Math.max(0, patience - 3 - (t.vague ? 8 : 0) - (t.repeated ? 8 : 0));
+      const flagged = t.vague || t.repeated;
+      return { y: patience, color: flagged ? C.COLOR.warn : C.COLOR.navy, tip: `第 ${t.n} 輪：耐心 ${patience}${t.vague ? '（問得模糊）' : ''}${t.repeated ? '（重複問）' : ''}` };
+    });
+    const pct = (got, total) => (total ? (got / total) * 100 : 0);
+    const bars = [];
+    if (keyTotal) bars.push({ label: '關鍵資訊', value: pct(keyGot, keyTotal), display: `${keyGot} / ${keyTotal}`, color: C.COLOR.accent });
+    if (otherTotal) bars.push({ label: '一般資訊', value: pct(otherGot, otherTotal), display: `${otherGot} / ${otherTotal}`, color: C.COLOR.teal });
+
+    const tile = (num, cap) => h('div', { class: 'kpi' }, h('strong', null, num), h('span', null, cap));
+    const radarHost = h('div', { class: 'radar-host' }, h('p', { class: 'muted small' }, '能力評量載入中…'));
+    async function load() {
+      try {
+        const { report } = await api(`/sessions/${s.id}/coach`);
+        if (!report) {
+          radarHost.replaceChildren(h('p', { class: 'muted small' }, '產出五維評量後，這裡會出現能力雷達圖。'),
+            h('button', { class: 'btn small ghost dark', type: 'button', onclick: load }, '重新整理'));
+          return;
+        }
+        const dims = (report.review || report).dimensions;
+        radarHost.replaceChildren(C.radar({
+          label: '五維能力雷達圖', color: col,
+          axes: dims.map((d) => ({ label: d.label, value: d.weight ? d.points / d.weight : 0, display: `${Math.round(d.points * 10) / 10}/${d.weight}` })),
+        }));
+      } catch (e) { radarHost.replaceChildren(h('p', { class: 'muted small' }, e.message)); }
+    }
+    const root = h('section', { class: 'section result-dash', 'aria-label': '成績圖表' },
+      h('div', { class: 'kpi-row' },
+        tile(String(tl.length), '提問輪數'),
+        tile(keyTotal ? `${keyGot}/${keyTotal}` : '—', '關鍵資訊取得'),
+        tile(tl.length ? String(patience) : '—', '結案時客戶耐心')),
+      h('div', { class: 'dash-grid' },
+        dashCard('綜合分數', C.gauge({ value: ev.score, base: ev.scoreBase, color: col, label: '綜合分數' }),
+          `判斷 ${ev.scoreBase}${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}`),
+        dashCard('資訊取得率', bars.length ? C.hbars({ rows: bars, max: 100, width: 420, labelW: 92, valueW: 64, label: '資訊取得率' })
+          : h('p', { class: 'muted small' }, '這個案例沒有可統計的資訊。'), '取得數 / 全部數'),
+        dashCard('每輪提問品質', tl.length ? C.stackbar({
+          width: 420, label: '每輪提問品質',
+          parts: [
+            { label: '取得關鍵', value: count.key, color: C.COLOR.accent }, { label: '取得資訊', value: count.gain, color: C.COLOR.teal },
+            { label: '沒答到', value: count.missed, color: C.COLOR.bad }, { label: '模糊／重複', value: count.flag, color: C.COLOR.warn },
+            { label: '無收穫', value: count.none, color: C.COLOR.soft },
+          ],
+        }) : h('p', { class: 'muted small' }, '沒有提問紀錄。'), '每一輪歸入一類'),
+        dashCard('客戶耐心走勢', pts.length ? C.line({ points: pts, yMax: 100, width: 420, height: 190, threshold: { y: 35, label: '不耐煩線' }, xLabel: '提問輪次', label: '客戶耐心走勢' })
+          : h('p', { class: 'muted small' }, '沒有提問紀錄。'), '橘點＝問得模糊或重複'),
+        dashCard('五維能力', radarHost, '依證據式評量，滿分為各維度權重')));
+    return { root, load };
   }
 
   async function renderResults(s) {
@@ -683,14 +1072,16 @@
 
     const transcript = h('div', { class: 'card transcript', 'aria-label': '完整對話' });
     transcript.append(openingEl(s));
-    s.turns.forEach((t) => transcript.append(turnEl(t, { withFork: true, onFork: (turn) => forkFrom(s, turn.id) })));
+    s.turns.forEach((t) => transcript.append(turnEl(t, { withFork: true, onFork: (turn) => forkFrom(s, turn.id), mood: s.persona })));
 
     const parentLink = s.branchOf ? h('div', { class: 'banner branch' }, '這是重練分支的回饋。',
       ' ', h('a', { href: `#/compare/${s.branchOf}/${s.id}` }, '與原版本並排比較'), '　', h('a', { href: `#/s/${s.branchOf}` }, '回原版本')) : null;
 
     const coach = views.coach(s, status?.shieldlabAI);
+    const dash = resultDashboard(fb, s);
     const zoneKids = [
       hero,
+      dash.root,
       truth,
       h('section', { class: 'section', style: 'margin-top:0' }, h('h2', null, '關鍵時刻'), moments),
       h('section', { class: 'section', style: 'margin-top:0' }, timeline),
@@ -701,7 +1092,7 @@
       h('section', { class: 'section' }, h('h2', null, '仍待查證', h('span', { class: 'count' }, fb.pending.length)),
         h('div', { class: 'fb-grid' }, pendList)),
       branchSec,
-      h('section', { class: 'section' }, h('h2', null, '完整對話'),
+      h('details', { class: 'section fold-section' }, h('summary', null, '完整對話（點開查看）'),
         h('p', { class: 'muted small', style: 'margin:-4px 0 10px' }, lastN
           ? '想知道換一句問法會怎樣？在任何一輪點「從這一輪重問」，會回到那一輪發問前的狀態。' : '這一輪沒有對話。'),
         transcript),
@@ -715,6 +1106,7 @@
     function doReveal({ animate }) {
       zone.hidden = false;
       coach.load();
+      dash.load();
       revealBtn.hidden = true;
       suspense.textContent = '案情已揭曉。';
       if (animate) {
@@ -815,18 +1207,19 @@
   let routeSeq = 0;
   async function route() {
     const seq = ++routeSeq;
+    speech.stop();
     clear($app);
     put(h('div', { class: 'loading' }, '載入中…'));
     window.scrollTo(0, 0);
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
-      const active = ['research', 'organization', 'learning'].includes(parts[0]) ? parts[0] : '';
+      const active = ['research', 'organization', 'learning', 'team', 'effect', 'me'].includes(parts[0]) ? parts[0] : '';
       for (const link of document.querySelectorAll('.work-nav a')) {
         if (link.getAttribute('href') === `#/${active}`) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
       if (active) {
-        const view = await views[active](parts[1], status?.shieldlabAI, parts[2]);
+        const view = await (views[active] || teamViews[active])(parts[1], status?.shieldlabAI, parts[2]);
         if (seq === routeSeq) { clear($app); put(view); }
         return;
       }

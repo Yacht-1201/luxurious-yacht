@@ -1,4 +1,5 @@
 'use strict';
+process.env.LOAD_TEST_FIXTURE_CASES = '1'; // A／B 示範案例只留作測試素材
 // Bedrock 接法驗收：用「假的 @aws-sdk/client-bedrock-runtime」（test/fake-aws）跑真正的後端。
 // 驗證：每輪最多一次呼叫、所有呼叫與重試排進單一佇列且開始時間至少相隔 1.2 秒、
 //       模型不能越過案例規則揭露線索、失敗時降級並誠實標示。

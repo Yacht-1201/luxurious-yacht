@@ -241,5 +241,41 @@
         }
       ]
     }
+  },
+  "translations": {
+    "en": {
+      "我要轉一筆錢到另一個帳戶，三十萬。": "I need to transfer some money to another account. Three hundred thousand.",
+      "呃…其實有一位檢察官打電話給我，說我的帳戶有問題，要我把錢轉到他們指定的帳戶保管。": "Um... actually a prosecutor called me. He said there's a problem with my account and told me to move the money into an account they specified, to hold it.",
+      "就我剛剛說的，是檢察官要我轉的。": "Like I said, the prosecutor told me to transfer it.",
+      "沒有啦，這是辦案需要，跟詐騙不一樣。": "No, no, it's for the investigation. It's not the same as a scam.",
+      "他說今天不處理會很麻煩。": "He said it'll be a lot of trouble if I don't deal with it today.",
+      "他說今天一定要轉完，而且這件事不能跟別人講，連我女兒都不能說。": "He said it has to be finished today, and I can't tell anyone about it, not even my daughter.",
+      "就是要今天，還有不能跟別人講。": "It has to be today, and I can't tell anyone.",
+      "戶名我不認識欸，帳號是他在電話裡念給我寫的。": "I don't know the account holder's name. He read the account number to me over the phone and I wrote it down.",
+      "帳號是電話裡念給我的，戶名我不認識。": "He read me the number over the phone. I don't know the name.",
+      "他說這筆錢是先保管，等查清楚就會還給我。": "He said the money is just held for now, and they'll give it back once everything is cleared up.",
+      "就是先保管，之後會還我。": "It's just being held, and I'll get it back.",
+      "公文喔…沒有欸，他就是打電話跟我講而已。": "An official document? No... he just told me over the phone.",
+      "真的沒有公文，只有電話。": "Really, there's no document. Only the phone call.",
+      "這個我不太確定耶，你可以問得簡單一點嗎？": "I'm not really sure about that. Could you ask it more simply?",
+      "嗯…你需要什麼我盡量配合，不要問太複雜的。": "Um... I'll try to cooperate with whatever you need, just don't ask anything too complicated."
+    },
+    "tw": {
+      "我要轉一筆錢到另一個帳戶，三十萬。": "我欲轉一筆錢去別个戶頭，三十萬。",
+      "呃…其實有一位檢察官打電話給我，說我的帳戶有問題，要我把錢轉到他們指定的帳戶保管。": "呃…其實有一位檢察官拍電話予我，講我的戶頭有問題，叫我共錢轉去對方指定的戶頭保管。",
+      "就我剛剛說的，是檢察官要我轉的。": "就是我拄才講的，是檢察官叫我轉的。",
+      "沒有啦，這是辦案需要，跟詐騙不一樣。": "無啦，這是辦案需要，佮詐騙無仝。",
+      "他說今天不處理會很麻煩。": "伊講今仔日若無處理會真麻煩。",
+      "他說今天一定要轉完，而且這件事不能跟別人講，連我女兒都不能說。": "伊講今仔日一定愛轉好，閣袂使共別人講，連我查某囝都袂使講。",
+      "就是要今天，還有不能跟別人講。": "就是愛今仔日，閣有袂使共別人講。",
+      "戶名我不認識欸，帳號是他在電話裡念給我寫的。": "戶名我毋捌，帳號是伊佇電話內底唸予我抄的。",
+      "帳號是電話裡念給我的，戶名我不認識。": "帳號是電話內底唸予我的，戶名我毋捌。",
+      "他說這筆錢是先保管，等查清楚就會還給我。": "伊講這筆錢是先保管，等查清楚就會還我。",
+      "就是先保管，之後會還我。": "就是先保管，後來會還我。",
+      "公文喔…沒有欸，他就是打電話跟我講而已。": "公文喔…無欸，伊就是拍電話共我講爾爾。",
+      "真的沒有公文，只有電話。": "真的無公文，干焦電話。",
+      "這個我不太確定耶，你可以問得簡單一點嗎？": "這个我袂曉得耶，你敢會當問較簡單咧？",
+      "嗯…你需要什麼我盡量配合，不要問太複雜的。": "嗯…你需要啥物我盡量配合，莫問傷複雜的。"
+    }
   }
 }

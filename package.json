@@ -5,7 +5,7 @@
   "description": "銀行臨櫃防詐演練（臺大 × 華南金融科技黑客松）— 虛構訓練情境",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node test/acceptance.js && node test/bedrock.js && node test/reply-generation.js && node test/new-cases.js && node --test test/learning.test.js",
+    "test": "node test/acceptance.js && node test/bedrock.js && node test/reply-generation.js && node test/new-cases.js && node test/threat-intel.js && node test/learners.js && node test/translate.js && node test/supervisors.js && node test/effect.js && node --test test/learning.test.js",
     "review:handoff": "node scripts/review-handoff.js",
     "validate:bedrock": "node --env-file-if-exists=.env scripts/bedrock-check.js"
   },

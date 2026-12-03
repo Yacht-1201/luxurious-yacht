@@ -1,0 +1,129 @@
+'use strict';
+// 學員系統驗收：A／B 已移出產品、學員登入、成績歸屬、主管總覽、個人報告、重練不計入平均、主管 PIN。
+// 注意：這支測試「不」載入 test fixture 案例，驗證預設產品只有 C01–C13 和 S01–S06。
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const os = require('node:os');
+const assert = require('node:assert/strict');
+
+const ROOT = path.join(__dirname, '..');
+let passed = 0; const failed = [];
+async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { failed.push(name); console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`); } }
+
+async function boot(port, extra = {}) {
+  const env = { ...process.env, PORT: String(port), FORCE_MOCK: '1', SESSIONS_FILE: path.join(os.tmpdir(), `ln-${port}-${Date.now()}.json`), ...extra };
+  delete env.LOAD_TEST_FIXTURE_CASES;
+  const child = spawn('node', ['server.js'], { cwd: ROOT, env });
+  await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('啟動逾時')), 8000); child.stdout.on('data', (d) => { if (String(d).includes('已啟動')) { clearTimeout(t); res(); } }); });
+  const call = async (m, p, b, headers = {}) => {
+    const r = await fetch(`http://localhost:${port}/api${p}`, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), ...headers }, body: b ? JSON.stringify(b) : undefined });
+    return { s: r.status, j: await r.json() };
+  };
+  return { child, call };
+}
+
+(async () => {
+  const { child, call } = await boot(3433);
+  const play = async (learnerId, caseId, choice, why, questions = ['現在有沒有人指示你操作？']) => {
+    const s = (await call('POST', '/sessions', { caseId, learnerId })).j;
+    for (const q of questions) await call('POST', `/sessions/${s.id}/ask`, { text: q });
+    const d = await call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
+    assert.equal(d.s, 200, JSON.stringify(d.j));
+    return s.id;
+  };
+
+  console.log('學員系統');
+  await test('預設產品已沒有 A／B 示範案例，只剩 C01–C13 與 S01–S06', async () => {
+    const ids = (await call('GET', '/cases')).j.map((c) => c.id);
+    assert.ok(!ids.includes('A') && !ids.includes('B'));
+    assert.equal(ids.length, 19);
+    assert.equal((await call('POST', '/sessions', { caseId: 'A' })).s, 404);
+  });
+  let amy; let ben;
+  await test('學員登入：同名同組別是同一人、不同組別是不同人；姓名驗證', async () => {
+    amy = (await call('POST', '/learners', { name: '王小美', group: '板橋分行' })).j;
+    const again = (await call('POST', '/learners', { name: ' 王小美 ', group: '板橋分行' })).j;
+    assert.equal(again.id, amy.id);
+    const other = (await call('POST', '/learners', { name: '王小美', group: '樹林分行' })).j;
+    assert.notEqual(other.id, amy.id);
+    ben = (await call('POST', '/learners', { name: '陳大文' })).j;
+    assert.equal((await call('POST', '/learners', { name: '   ' })).s, 400);
+    assert.equal((await call('POST', '/learners', { name: 'x'.repeat(21) })).s, 400);
+  });
+  await test('不存在的學員不能開始演練', async () => {
+    assert.equal((await call('POST', '/sessions', { caseId: 'C01', learnerId: 'nope' })).s, 404);
+  });
+  let ids;
+  await test('成績歸屬：每位學員只看到自己的紀錄與平均', async () => {
+    ids = [
+      await play(amy.id, 'C01', 'pause', '有人指示客戶匯款，先暫停並補查，使用官方管道核對'),
+      await play(amy.id, 'C07', 'continue', '資料相符，繼續辦理', ['有什麼資料可以核對？']),
+      await play(ben.id, 'C01', 'continue', '先繼續核對這一筆'),
+    ];
+    const a = (await call('GET', `/learners/${amy.id}/summary`)).j;
+    const b = (await call('GET', `/learners/${ben.id}/summary`)).j;
+    assert.equal(a.count, 2); assert.equal(b.count, 1);
+    assert.equal(a.sessions.length, 2);
+    assert.ok(a.average > b.average, `美 ${a.average} 應高於文 ${b.average}`);
+    assert.equal(a.teamAbilities, undefined, '學員自看不應含全體資料');
+    assert.equal(a.coverage.done, 2);
+    assert.ok(a.passRate >= 0 && a.passRate <= 100);
+    assert.equal(a.abilities.length, 5);
+  });
+  await test('主管總覽：列出每位學員的次數、平均、走勢、最弱能力與狀態；沒練習的標為尚未練習', async () => {
+    const t = (await call('GET', '/team')).j;
+    const row = (id) => t.learners.find((l) => l.id === id);
+    assert.equal(row(amy.id).count, 2);
+    assert.equal(row(ben.id).count, 1);
+    assert.equal(row(ben.id).status, 'few');
+    assert.equal(t.learners.filter((l) => l.status === 'none').length, 1);
+    assert.equal(t.team.count, 3);
+    assert.ok(row(amy.id).trend.length === 2);
+    assert.ok(row(amy.id).weakest && row(amy.id).weakest.label);
+    assert.equal(t.unassigned, 0);
+  });
+  await test('個人報告（主管）含全體平均供對照；未知學員 404', async () => {
+    const d = (await call('GET', `/team/${amy.id}`)).j;
+    assert.equal(d.teamAbilities.length, 5);
+    assert.equal(d.learner.name, '王小美');
+    assert.equal((await call('GET', '/team/zzz')).s, 404);
+  });
+  await test('沒指定學員的演練只計入「未指定」，不混進任何人的成績', async () => {
+    await play(undefined, 'C02', 'pause', '先暫停並補查這筆匯款');
+    const t = (await call('GET', '/team')).j;
+    assert.equal(t.unassigned, 1);
+    assert.equal(t.team.count, 3);
+  });
+  await test('重練分支繼承學員、只計次數不計入平均', async () => {
+    const b = (await call('POST', `/sessions/${ids[0]}/branch`, { turnId: 'END' })).j;
+    await call('POST', `/sessions/${b.id}/ask`, { text: '這筆匯款是做什麼用的？' });
+    const d = await call('POST', `/sessions/${b.id}/decision`, { choice: 'pause', rationale: '先暫停並補查確認用途' });
+    assert.equal(d.s, 200, JSON.stringify(d.j));
+    const a = (await call('GET', `/learners/${amy.id}/summary`)).j;
+    assert.equal(a.count, 2, '重練不計入正式次數');
+    assert.equal(a.retries, 1);
+    assert.equal(a.attempts, 3);
+  });
+  child.kill();
+
+  console.log('主管 PIN');
+  const g = await boot(3434, { SUPERVISOR_PIN: 'sesame-9' });
+  await test('設定 PIN 後：主管功能需要正確 PIN，學員功能不受影響', async () => {
+    assert.equal((await g.call('GET', '/team')).s, 401);
+    assert.equal((await g.call('GET', '/analytics')).s, 401);
+    assert.equal((await g.call('GET', '/team', null, { 'x-supervisor-pin': 'wrong' })).s, 401);
+    assert.equal((await g.call('GET', '/team', null, { 'x-supervisor-pin': 'sesame-9' })).s, 200);
+    assert.equal((await g.call('POST', '/drafts', { summary: '一位客戶詢問一則金融通知' })).s, 401);
+    assert.equal((await g.call('POST', '/threat-feed', {})).s, 401);
+    assert.equal((await g.call('GET', '/cases')).s, 200);
+    assert.equal((await g.call('GET', '/threat-intel')).s, 200);
+    const me = await g.call('POST', '/learners', { name: '測試學員' });
+    assert.equal(me.s, 200);
+    assert.equal((await g.call('POST', '/sessions', { caseId: 'C01', learnerId: me.j.id })).s, 200);
+    assert.equal((await g.call('GET', `/learners/${me.j.id}/summary`)).s, 200);
+  });
+  g.child.kill();
+
+  console.log(`\n通過 ${passed}／失敗 ${failed.length}`);
+  if (failed.length) { console.log(failed.join('\n')); process.exit(1); }
+})().catch((e) => { console.error(e); process.exit(1); });

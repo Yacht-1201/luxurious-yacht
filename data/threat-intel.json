@@ -1,0 +1,301 @@
+{
+  "source": {
+    "name": "165 打詐儀錶板",
+    "publisher": "內政部警政署 165 反詐騙諮詢專線",
+    "url": "https://165dashboard.tw",
+    "retrievedAt": "2026-12-03",
+    "note": "排行數字為團隊於收錄日從官方儀錶板與警政署公開統計整理，競賽展示前請再對照官網。"
+  },
+  "periods": [
+    {
+      "id": "2026-06",
+      "label": "2026 年 6 月",
+      "byCount": [
+        {
+          "label": "網路購物",
+          "value": 29,
+          "display": "29%"
+        },
+        {
+          "label": "假投資",
+          "value": 11,
+          "display": "11%"
+        },
+        {
+          "label": "假交友（投資詐財）",
+          "value": 8,
+          "display": "8%"
+        },
+        {
+          "label": "色情應召詐財",
+          "value": 6,
+          "display": "6%"
+        },
+        {
+          "label": "釣魚連結",
+          "value": 5,
+          "display": "5%"
+        }
+      ],
+      "byLoss": [
+        {
+          "label": "假投資",
+          "value": 32,
+          "display": "32%"
+        },
+        {
+          "label": "假交友（投資詐財）",
+          "value": 22,
+          "display": "22%"
+        },
+        {
+          "label": "假檢警",
+          "value": 20,
+          "display": "20%"
+        },
+        {
+          "label": "網路購物",
+          "value": 7,
+          "display": "7%"
+        },
+        {
+          "label": "假交友（徵婚詐財）",
+          "value": 3,
+          "display": "3%"
+        }
+      ]
+    },
+    {
+      "id": "2025",
+      "label": "2025 全年",
+      "byCount": [
+        {
+          "label": "網路購物",
+          "value": 19.83,
+          "display": "19.8%"
+        },
+        {
+          "label": "假投資",
+          "value": 16.5,
+          "display": "16.5%"
+        },
+        {
+          "label": "假交友（投資財產）",
+          "value": 7.8,
+          "display": "7.8%"
+        },
+        {
+          "label": "假買家騙賣家",
+          "value": 6.92,
+          "display": "6.9%"
+        },
+        {
+          "label": "假交友（徵婚詐財）",
+          "value": 5.35,
+          "display": "5.4%"
+        }
+      ],
+      "byLoss": [
+        {
+          "label": "假投資",
+          "value": 50.57,
+          "display": "451 億（50.6%）"
+        },
+        {
+          "label": "假交友（投資財產）",
+          "value": 18.02,
+          "display": "160 億（18.0%）"
+        },
+        {
+          "label": "假檢警",
+          "value": 11.63,
+          "display": "103 億（11.6%）"
+        },
+        {
+          "label": "假交友（徵婚詐財）",
+          "value": 2.8,
+          "display": "25 億（約 2.8%）"
+        },
+        {
+          "label": "網路購物",
+          "value": 2.35,
+          "display": "21 億（約 2.4%）"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-invest",
+      "title": "投資與資產配置",
+      "ranks": [
+        "假投資・財損第 1",
+        "假交友投資詐財・財損第 2"
+      ],
+      "blurb": "官方財損最高的類型。同組也混有正常與資訊不足的情境，要靠提問判斷。",
+      "caseIds": [
+        "C02",
+        "C11",
+        "C12"
+      ]
+    },
+    {
+      "id": "g-romance",
+      "title": "交友往來與跨境款項",
+      "ranks": [
+        "假交友投資詐財・件數第 3",
+        "假交友徵婚詐財・財損第 5"
+      ],
+      "blurb": "感情關係加上急迫的款項需求。",
+      "caseIds": [
+        "C04"
+      ]
+    },
+    {
+      "id": "g-shop",
+      "title": "購物、客服與付款確認",
+      "ranks": [
+        "網路購物・件數第 1",
+        "釣魚連結・件數第 5"
+      ],
+      "blurb": "受理件數最多的類型，常見客服、分期與金流驗證話術。",
+      "caseIds": [
+        "C06",
+        "C03",
+        "C07",
+        "C08"
+      ]
+    },
+    {
+      "id": "g-urgent",
+      "title": "公務、親友名義的急迫匯款",
+      "ranks": [
+        "假檢警・財損第 3"
+      ],
+      "blurb": "以公務或親友名義要求立刻轉帳；同組含一般大額匯款對照。",
+      "caseIds": [
+        "C01",
+        "C05",
+        "C09",
+        "C10"
+      ]
+    },
+    {
+      "id": "g-video",
+      "title": "視訊服務與影像驗證",
+      "ranks": [
+        "新興風險・非官方排行"
+      ],
+      "blurb": "視訊櫃台、遠距服務越來越普遍，影像也可能不是即時的真人。這組練的是行員遇到疑點時的處置流程，不是辨識技術。",
+      "caseIds": [
+        "C13"
+      ]
+    }
+  ],
+  "feed": [
+    {
+      "id": "F-seed-1",
+      "date": "2026-12-03",
+      "title": "網購詐騙結合釣魚連結",
+      "summary": "民眾在網路購物或賣場平臺遇到假客服，被引導點擊不明連結並輸入付款資料。官方 2026 年 6 月統計中，網路購物占受理件數 29%、釣魚連結占 5%，兩者結合的手法占比持續上升。",
+      "sourceUrl": "https://165dashboard.tw",
+      "period": "2026 年 6 月統計",
+      "type": "網路購物＋釣魚連結",
+      "sourceKind": "official"
+    },
+    {
+      "id": "F-seed-2",
+      "date": "2026-12-03",
+      "title": "先送贈品、長期養熟的投資詐騙",
+      "summary": "詐騙集團改採「先送好禮、慢慢養熟」：以免費餐券廣告引導民眾加入 LINE 福利群組，每日簽到並實際寄送小贈品降低戒心，之後才推銷高額回饋的投資方案，最後走到房屋增貸、購買黃金。刑事局分析，這類投資詐騙的被害歷程平均約 4 個月，個案累計損失 2,310 萬元。",
+      "sourceUrl": "https://www.ey.gov.tw/File/435FE1AB4C7AEFB4",
+      "sourceKind": "official",
+      "period": "2026 年 3 月起個案",
+      "type": "假投資"
+    },
+    {
+      "id": "F-seed-3",
+      "date": "2026-12-03",
+      "title": "假冒戶政、檢警一條龍",
+      "summary": "歹徒先假冒戶政事務所，稱民眾身分證遭人冒用，再把電話轉給假警察、假檢察官，加 LINE 後以「涉嫌洗錢」「財產須緊急代管」施壓，並以偵查不公開為由禁止告訴他人。南部一名男子因此損失 1,912 萬元。",
+      "sourceUrl": "https://www.moi.gov.tw/News_Content.aspx?n=4&s=339591",
+      "sourceKind": "official",
+      "period": "2026 年 7 月新聞稿",
+      "type": "假檢警"
+    },
+    {
+      "id": "F-seed-4",
+      "date": "2026-12-03",
+      "title": "交友軟體引導到假境外商城",
+      "summary": "集團架設仿冒境外商城的網站，先在交友軟體培養感情，再引導受害人在假商城「開店」，製造交易獲利的假象，之後以補足訂單資金、支付商品成本等名目，要求以泰達幣匯入指定錢包。",
+      "sourceUrl": "https://www.ey.gov.tw/File/66393AD46DFCEA43",
+      "sourceKind": "official",
+      "period": "2026 年 3–4 月破獲案件",
+      "type": "假交友投資詐財"
+    },
+    {
+      "id": "F-seed-5",
+      "date": "2026-12-03",
+      "title": "釣魚連結詐騙倍增",
+      "summary": "官方統計顯示，2026 年 8 月釣魚連結詐騙受理 505 件，約為去年同期（253 件）的兩倍；財損約 5,451 萬元，約為去年同期的 4 倍。手法常冒用電商、政府機關、金融服務與物流業者的通知郵件降低戒心，另有盜用 LINE 帳號向好友借錢。",
+      "sourceUrl": "https://www.ey.gov.tw/File/4EEAAF328240A1C2",
+      "sourceKind": "official",
+      "period": "2026 年 8 月統計",
+      "type": "釣魚連結"
+    },
+    {
+      "id": "F-seed-6",
+      "date": "2026-12-03",
+      "title": "小額欠費通知：客服電話是真的、連結是假的",
+      "summary": "詐騙郵件冒用電子收費業者名義，以「停車費 120 元未繳」為由要求當日處理；信末甚至附上真實客服電話，但寄件網域與「官方平臺」連結都是假的。受害人在仿冒網站輸入信用卡資料與簡訊驗證碼，約 9 分鐘內被盜刷多筆，合計約 15 萬元。2026 年 1 月至 9 月底，假冒繳費、ETC、停車費相關詐騙共 401 件、財損約 1,764 萬元。",
+      "sourceUrl": "https://www.ey.gov.tw/File/F2EE6D8249678006",
+      "sourceKind": "official",
+      "period": "2026 年 1–9 月統計",
+      "type": "釣魚連結"
+    },
+    {
+      "id": "F-seed-7",
+      "date": "2026-12-03",
+      "title": "假買家誘騙賣家「驗證身分」",
+      "summary": "詐騙者在社群平臺假裝想購買個人賣家的商品，以「保障交易安全」為由要求改走賣貨平臺，並傳來假客服連結，誘導賣家做身分或金流「驗證」，藉此盜取資料或騙取轉帳。報導引用 165 儀錶板資料，2026 年 1–2 月網路購物詐騙達 6,735 件，其中冒用特定賣貨平臺的比例最高。",
+      "sourceUrl": "https://www.thenewslens.com/article/265791",
+      "sourceKind": "news",
+      "period": "2026 年 1–2 月統計",
+      "type": "假買家騙賣家"
+    },
+    {
+      "id": "F-seed-8",
+      "date": "2026-12-03",
+      "title": "免費贈送競選小物的認證詐騙",
+      "summary": "地方選舉期間，歹徒在社群平臺假冒小物廠商或支持者，發文免費贈送，誘導民眾留言後加入 LINE，再以「實名認證」「金流認證」為由，要求受害人用網銀 APP 操作無卡提款而遭盜領。",
+      "sourceUrl": "https://www.ey.gov.tw/File/F28F489267FF34CA",
+      "sourceKind": "official",
+      "period": "2026 年地方選舉期間",
+      "type": "認證詐騙"
+    }
+  ],
+  "newsHosts": [
+    "cna.com.tw",
+    "udn.com",
+    "ltn.com.tw",
+    "chinatimes.com",
+    "setn.com",
+    "ettoday.net",
+    "tvbs.com.tw",
+    "ftvnews.com.tw",
+    "pts.org.tw",
+    "ebc.net.tw",
+    "storm.mg",
+    "thenewslens.com",
+    "cts.com.tw",
+    "nownews.com",
+    "mirrormedia.mg",
+    "cw.com.tw",
+    "businessweekly.com.tw",
+    "ctee.com.tw",
+    "newtalk.tw",
+    "upmedia.mg",
+    "rti.org.tw",
+    "yahoo.com"
+  ]
+}

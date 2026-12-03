@@ -1,0 +1,287 @@
+'use strict';
+// 學員成果（主管）與我的成績（學員）。全部數字來自 /api/team、/api/learners/:id/summary。
+window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
+  const C = window.shieldCharts;
+  const date = (t) => (t ? new Date(t).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+  const LEVEL_NAME = { fit: '防詐守門員', acceptable: '穩健櫃員', weak: '還需更多證據', unfit: '需重新評估' };
+  const STATUS_CHIP = { none: 'kind', few: 'kind', attention: 'unfit', steady: 'fit', growing: 'acceptable' };
+  const pct = (r) => (r == null ? null : Math.round(r * 100));
+  const card = (title, node, caption, wide) => h('div', { class: `dash-card${wide ? ' wide' : ''}` }, h('h3', null, title), node, caption ? h('p', { class: 'muted small dash-cap' }, caption) : null);
+  const tile = (num, cap) => h('div', { class: 'kpi' }, h('strong', null, num), h('span', null, cap));
+  const num = (v, unit = '') => (v == null ? '—' : `${v}${unit}`);
+  const flat = (d) => d == null || Math.abs(d) < 5; // 小於 5 分的起伏視為持平，避免把雜訊當進退步
+  const deltaText = (d) => (d == null ? '—' : flat(d) ? '持平' : d > 0 ? `▲ ${d}` : `▼ ${Math.abs(d)}`);
+  const deltaClass = (d) => (flat(d) ? '' : d > 0 ? 'up' : 'down');
+  const page = (label, title, sub, ...kids) => h('div', { class: 'page learning-page' },
+    h('section', { class: 'workspace-title' }, h('div', { class: 'eyebrow' }, label), h('h1', null, title), h('p', null, sub)), kids);
+  const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
+  // 示範資料：一鍵載入虛構學員與練習紀錄（展示用），可隨時清除；真實學員不受影響
+  function demoBar(d) {
+    const act = async (action) => {
+      if (action === 'clear' && !window.confirm('清除所有「（示範）」學員與他們的練習紀錄？真實學員不受影響。')) return;
+      try { await api('/demo-data', { method: 'POST', body: { action } }); go('#/team'); } catch (e) { window.alert(e.message); }
+    };
+    return d.demoLearners
+      ? h('div', { class: 'inline-callout demo-bar' },
+        h('strong', null, `目前包含 ${d.demoLearners} 位示範學員`),
+        h('span', { class: 'muted small' }, '（虛構資料，姓名前有「（示範）」，只用來展示畫面，不代表真實成果）'),
+        h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => act('clear') }, '清除示範資料'))
+      : h('div', { class: 'demo-bar plain' },
+        h('span', { class: 'muted small' }, '想先看看畫面？載入 10 位虛構學員與約 30 次練習紀錄（可隨時清除）。'),
+        h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => act('seed') }, '載入示範資料'));
+  }
+  // 「只看真實學員」：示範（虛構）學員會讓數字好看，給評審看真實成效時要能一鍵排除。成效估算與匯出共用。
+  const realOnly = () => sessionStorage.getItem('sl.real') === '1';
+  const demoQs = () => (realOnly() ? '&demo=exclude' : '');
+  const realToggle = (d, text = ' 只看真實學員（排除「（示範）」虛構資料）') => (d.demoLearners || d.demoCount ? h('label', { class: 'real-toggle' },
+    h('input', { type: 'checkbox', checked: realOnly(), onchange: (e) => { sessionStorage.setItem('sl.real', e.target.checked ? '1' : '0'); go(location.hash); } }),
+    text) : null);
+  async function downloadCsv(kind, scope) {
+    try {
+      const blob = await api(`/export/${kind}?scope=${scope}${demoQs()}`, { blob: true });
+      const name = { learners: '學員成績', sessions: '逐次演練紀錄', effect: '前後測' }[kind];
+      const a = h('a', { href: URL.createObjectURL(blob), download: `ShieldLab-${name}.csv` });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e) { window.alert(e.message); }
+  }
+  const exportBar = (scope, kinds) => h('div', { class: 'export-bar' },
+    h('span', { class: 'muted small' }, '匯出目前範圍（Excel 可直接開）：'),
+    kinds.map(([k, label]) => h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => downloadCsv(k, scope) }, label)));
+  const abilityAxes = (list) => list.filter((a) => a.ratio != null).map((a) => ({ label: a.label, value: a.ratio, display: `${pct(a.ratio)}%` }));
+
+  // ───────── 單一學員（主管檢視與學員自看共用）─────────
+  function learnerView(d, { supervisor }) {
+    const name = d.learner.group ? `${d.learner.name}（${d.learner.group}）` : d.learner.name;
+    const classChip = h('span', { class: 'chip kind' }, d.learner.className ? `${d.learner.className} 的班` : '尚未分班');
+    const back = supervisor ? h('div', { class: 'work-actions', style: 'margin-bottom:12px' }, h('a', { class: 'btn ghost dark small', href: '#/team' }, '← 回學員總覽'), classChip)
+      : h('div', { class: 'work-actions', style: 'margin-bottom:12px' }, classChip);
+    if (!d.count) {
+      return page(supervisor ? 'Learner Report' : 'My Progress', name, supervisor ? '這位學員還沒有完成任何演練。' : '你還沒有完成任何演練，完成一次後這裡就會出現你的成績圖表。',
+        back, h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '到「情境演練」選一個案例開始吧。'),
+          h('p', { style: 'margin:8px 0 0' }, h('a', { class: 'btn small', href: '#/' }, '前往演練'))));
+    }
+    const trend = d.sessions.filter((s) => !s.retry).slice().reverse().slice(-12);
+    const trendPts = trend.map((s, i) => ({ y: s.score, color: C.LEVEL_COLOR[s.level] || C.COLOR.navy, tip: `第 ${i + 1} 次・${s.label}・${s.score} 分・${LEVEL_NAME[s.level] || ''}` }));
+    const axes = abilityAxes(d.abilities);
+    const compare = supervisor && d.teamAbilities ? d.abilities.filter((a) => a.ratio != null).map((a) => (d.teamAbilities.find((t) => t.key === a.key)?.ratio ?? 0)) : null;
+    const caseRows = d.cases.slice(0, 8).map((r) => ({
+      label: r.label.replace(/^案例\s*/, ''), value: r.average, display: `${r.average} 分・${r.runs} 次`,
+      color: r.average >= 80 ? C.COLOR.good : r.average >= 65 ? C.COLOR.teal : r.average >= 40 ? C.COLOR.warn : C.COLOR.bad,
+    }));
+    const note = d.weakest ? h('div', { class: 'inline-callout' }, h('strong', null, `下一步：加強「${d.weakest.label}」`),
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, `目前達成 ${pct(d.weakest.ratio)}%，是五維中最低的。${d.recommendation ? `建議練習：${d.recommendation.label}。` : ''}`)) : null;
+    const rows = d.sessions.map((s) => h('tr', null,
+      h('td', null, date(s.at)), h('td', null, s.label.replace(/^案例\s*/, ''), s.retry ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '重練') : null),
+      h('td', { class: 'num' }, String(s.score)), h('td', null, h('span', { class: `chip ${s.level}` }, LEVEL_NAME[s.level] || s.levelLabel)),
+      h('td', { class: 'num' }, String(s.turns)), h('td', { class: 'num' }, s.keyTotal ? `${s.keyGot}/${s.keyTotal}` : '—'),
+      h('td', null, h('a', { href: `#/s/${s.id}` }, '看回饋'))));
+    return page(supervisor ? 'Learner Report' : 'My Progress', name,
+      `共 ${d.attempts} 次演練${d.retries ? `（含 ${d.retries} 次重練，重練不計入平均）` : ''}。數字只代表這些練習，不代表工作表現。`,
+      back,
+      h('section', { class: 'result-dash', 'aria-label': '學員成果' },
+        h('div', { class: 'kpi-row six' },
+          tile(num(d.average), '平均分數'), tile(num(d.best), '最高分'), tile(num(d.passRate, '%'), '合格率（65 分以上）'),
+          tile(num(d.keyRate, '%'), '關鍵資訊取得率'), tile(`${d.coverage.done}/${d.coverage.total}`, '案例覆蓋'),
+          h('div', { class: `kpi chg ${deltaClass(d.delta)}` }, h('strong', null, deltaText(d.delta)), h('span', null, '近期 vs 起始'))),
+        h('div', { class: 'dash-grid' },
+          card('成績趨勢', C.line({ points: trendPts, yMax: 100, width: 560, height: 230, xLabel: '第幾次演練（最近 12 次）', label: '成績趨勢' }), '圓點顏色＝評等；滑過可看案例', true),
+          axes.length >= 3 ? card('五維能力', C.radar({ axes, compare, label: '五維能力雷達圖' }), supervisor ? '橘色虛線＝全體學員平均' : '依證據式評量，100% 為滿分') : null,
+          card('各案例平均分', C.hbars({ rows: caseRows, max: 100, width: 560, labelW: 190, valueW: 100, label: '各案例平均分' }), '最多顯示 8 個案例', true),
+          card('處置評等分布', C.donut({
+            label: '處置評等分布', centerText: String(d.count), centerSub: '次演練',
+            parts: [
+              { label: LEVEL_NAME.fit, value: d.levels.fit, color: C.COLOR.good }, { label: LEVEL_NAME.acceptable, value: d.levels.acceptable, color: C.COLOR.teal },
+              { label: LEVEL_NAME.weak, value: d.levels.weak, color: C.COLOR.warn }, { label: LEVEL_NAME.unfit, value: d.levels.unfit, color: C.COLOR.bad },
+            ],
+          }), '依每次結案的處置評估'))),
+      note,
+      h('details', { class: 'fold-section', open: d.sessions.length <= 8 }, h('summary', null, `演練紀錄（${d.sessions.length}）`),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
+          h('thead', null, h('tr', null, ['時間', '案例', '分數', '評等', '提問輪數', '關鍵資訊', ''].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', null, rows)))));
+  }
+
+  // ───────── 主管總覽 ─────────
+  const SCOPES = [['mine', '我的班'], ['unclaimed', '未分班'], ['all', '全部學員']];
+  const getScope = () => { const v = sessionStorage.getItem('sl.scope'); return SCOPES.some(([k]) => k === v) ? v : 'mine'; };
+  // 目前登入的主管＋切換；範圍分頁（帶人數）。班級＝這位主管認領的學員，學員填組別＝主管名字也會自動進班。
+  function supBar(sup) {
+    return h('div', { class: 'sup-bar' },
+      h('span', null, '👤 目前主管：', h('strong', null, sup.name), sup.admin ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '管理員') : null),
+      h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { supLogout(); go(location.hash); } }, '切換主管'));
+  }
+  function scopeTabs(d, scope) {
+    return h('div', { class: 'seg scope-tabs', role: 'group', 'aria-label': '學員範圍' }, SCOPES.map(([k, label]) =>
+      h('button', { type: 'button', class: `seg-btn${k === scope ? ' on' : ''}`, 'aria-pressed': String(k === scope), onclick: () => { sessionStorage.setItem('sl.scope', k); go(location.hash); } },
+        `${label}（${d.counts[k]}）`)));
+  }
+  async function team(learnerId) {
+    if (learnerId) return learnerView(await api(`/team/${learnerId}`), { supervisor: true });
+    const scope = getScope();
+    const d = await api(`/team?scope=${scope}`);
+    const sup = getSup();
+    const t = d.team;
+    const act = async (id, body) => {
+      try { await api(`/team/${id}/owner`, { method: 'POST', body }); go('#/team'); } catch (e) { window.alert(e.message); }
+    };
+    const head = [supBar(sup), scopeTabs(d, scope)];
+    if (!d.learners.length) {
+      const msg = {
+        mine: '你的班還沒有學員。請同學在「組別」填「' + sup.name + '班」會自動加入；或到「未分班」把學員認領過來。',
+        unclaimed: '目前每位學員都已經有人帶了。',
+        all: '學員在「情境演練」頁輸入姓名後，成績就會記到他名下，這裡會顯示每位學員的量化成果。',
+      }[scope];
+      return page('Team Progress', '學員成果', '每位學員的練習量、平均分、進步幅度與能力強弱。', ...head, demoBar(d),
+        h('div', { class: 'card' }, h('p', { style: 'margin:0' }, msg),
+          d.unassigned ? h('p', { class: 'muted small', style: 'margin:8px 0 0' }, `另有 ${d.unassigned} 次沒有指定學員的演練，不會列入下方統計。`) : null));
+    }
+    let sortKey = 'attention';
+    const tbody = h('tbody');
+    const order = {
+      attention: (a, b) => (b.status === 'attention') - (a.status === 'attention') || (a.average ?? 999) - (b.average ?? 999),
+      average: (a, b) => (b.average ?? -1) - (a.average ?? -1),
+      recent: (a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0),
+      name: (a, b) => a.name.localeCompare(b.name, 'zh-TW'),
+    };
+    const ownerCell = (l) => {
+      const mineRow = l.owner === sup.id;
+      const bits = [];
+      if (scope === 'all') bits.push(h('span', { class: `chip ${l.owner ? (mineRow ? 'fit' : 'kind') : 'weak'}` }, l.ownerName ? `${l.ownerName} 的班` : '未分班'));
+      if (!l.owner) bits.push(h('button', { class: 'btn small', type: 'button', onclick: () => act(l.id, { action: 'claim' }) }, '認領'));
+      else if (mineRow || sup.admin) bits.push(h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => act(l.id, { action: 'release' }) }, '放回'));
+      if (sup.admin) {
+        const pick = h('select', { 'aria-label': `指派 ${l.name}`, onchange: (e) => { if (e.target.value !== '-') act(l.id, { action: 'assign', to: e.target.value }); } },
+          h('option', { value: '-' }, '指派…'), d.supervisors.filter((x) => x.id !== l.owner).map((x) => h('option', { value: x.id }, x.name)));
+        bits.push(pick);
+      }
+      return h('div', { class: 'owner-actions' }, bits);
+    };
+    const draw = () => {
+      tbody.replaceChildren(...[...d.learners].sort(order[sortKey]).map((l) => h('tr', null,
+        h('th', { scope: 'row' }, h('a', { href: `#/team/${l.id}` }, l.name), l.group ? h('div', { class: 'muted small' }, l.group) : null),
+        h('td', { class: 'num' }, `${l.count}${l.retries ? `＋${l.retries}` : ''}`),
+        h('td', { class: 'num' }, num(l.average)),
+        h('td', null, l.trend.length >= 2 ? C.spark({ values: l.trend, label: `${l.name} 近期成績走勢` }) : h('span', { class: 'muted small' }, '—')),
+        h('td', { class: `num chg ${deltaClass(l.delta)}` }, deltaText(l.delta)),
+        h('td', { class: 'num' }, num(l.keyRate, '%')),
+        h('td', null, l.weakest ? l.weakest.label : '—'),
+        h('td', null, h('span', { class: `chip ${STATUS_CHIP[l.status]}` }, l.statusLabel)),
+        h('td', { class: 'owner-cell' }, ownerCell(l)))));
+    };
+    draw();
+    const sortSel = h('select', { 'aria-label': '排序方式', onchange: (e) => { sortKey = e.target.value; draw(); } },
+      [['attention', '需關注優先'], ['average', '平均分高→低'], ['recent', '最近練習'], ['name', '姓名']].map(([v, l]) => h('option', { value: v }, l)));
+    const heatRows = d.learners.filter((l) => l.count > 0).map((l) => ({
+      label: l.name, cells: l.abilities.map((a) => ({ value: a.ratio, text: a.ratio == null ? '—' : `${pct(a.ratio)}` })),
+    }));
+    const attention = d.learners.filter((l) => l.status === 'attention');
+    const teamAxes = abilityAxes(t.abilities);
+    const caseRows = t.cases.slice(0, 8).map((r) => ({
+      label: r.label.replace(/^案例\s*/, ''), value: r.average, display: `${r.average} 分・${r.runs} 次`,
+      color: r.average >= 80 ? C.COLOR.good : r.average >= 65 ? C.COLOR.teal : r.average >= 40 ? C.COLOR.warn : C.COLOR.bad,
+    }));
+    return page('Team Progress', '學員成果', '每位學員的練習量、平均分、進步幅度與能力強弱。重練分支只計次數、不計入平均；數字只代表這些練習。',
+      ...head, demoBar(d), realToggle(d, ' 匯出時只含真實學員（排除「（示範）」）'), exportBar(scope, [['learners', '學員成績 CSV'], ['sessions', '逐次演練 CSV'], ['effect', '前後測 CSV']]),
+      d.unassigned ? h('p', { class: 'muted small' }, `另有 ${d.unassigned} 次沒有指定學員的演練，未列入統計。`) : null,
+      h('section', { class: 'result-dash', 'aria-label': '團隊總覽' },
+        h('div', { class: 'kpi-row five' },
+          tile(`${t.active}/${t.learnerCount}`, '已練習學員'), tile(String(t.count), '完成演練（不含重練）'), tile(num(t.average), '團隊平均分'),
+          tile(num(t.passRate, '%'), '合格率（65 分以上）'), tile(num(t.keyRate, '%'), '關鍵資訊取得率')),
+        attention.length ? h('div', { class: 'inline-callout warn' }, h('strong', null, `需關注：${attention.map((l) => l.name).join('、')}`),
+          h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '平均分低於 65，或最近一次低於 50（至少練習 3 次才會標記）。點姓名看個人報告。')) : null,
+        h('div', { class: 'dash-grid' },
+          heatRows.length ? card('能力熱度圖（達成 %）', C.heatmap({ cols: t.abilities.map((a) => a.label), rows: heatRows, label: '學員能力熱度圖' }), '顏色越綠越強、越紅越弱；格子內為達成百分比', true) : null,
+          teamAxes.length >= 3 ? card('全體五維能力', C.radar({ axes: teamAxes, label: '全體五維能力雷達圖' }), '所有學員平均') : null,
+          caseRows.length ? card('各案例團隊平均分', C.hbars({ rows: caseRows, max: 100, width: 560, labelW: 190, valueW: 100, label: '各案例團隊平均分' }), '最多顯示 8 個案例', true) : null,
+          card('處置評等分布', C.donut({
+            label: '全體處置評等分布', centerText: String(t.count), centerSub: '次演練',
+            parts: [
+              { label: LEVEL_NAME.fit, value: t.levels.fit, color: C.COLOR.good }, { label: LEVEL_NAME.acceptable, value: t.levels.acceptable, color: C.COLOR.teal },
+              { label: LEVEL_NAME.weak, value: t.levels.weak, color: C.COLOR.warn }, { label: LEVEL_NAME.unfit, value: t.levels.unfit, color: C.COLOR.bad },
+            ],
+          }), '全體學員每次結案評估'))),
+      h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '學員成果表'), h('label', { class: 'muted small' }, '排序 ', sortSel)),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
+          h('thead', null, h('tr', null, ['學員', '次數', '平均分', '近期走勢', '進步', '關鍵資訊', '最弱能力', '狀態', scope === 'all' ? '班級／操作' : '操作'].map((x) => h('th', { scope: 'col' }, x)))),
+          tbody)),
+        h('p', { class: 'muted small' }, '次數「3＋1」＝3 次正式演練＋1 次重練。進步＝近期 vs 起始（4 次以上比較最近 2 次與最早 2 次，2–3 次比較最後一次與第一次）。')));
+  }
+
+  // ───────── 成效估算（前後測）─────────
+  const dzLabel = (z) => (z == null ? '—' : Math.abs(z) < 0.2 ? '微小' : Math.abs(z) < 0.5 ? '小' : Math.abs(z) < 0.8 ? '中等' : '大');
+  const signed = (v) => (v == null ? '—' : v > 0 ? `+${v}` : String(v));
+  const RELIA = { none: ['kind', '人數太少，不能算區間'], low: ['weak', '樣本少，只能當趨勢參考'], ok: ['acceptable', '樣本數尚可'] };
+  function headline(p, what) {
+    if (!p.n) return null;
+    const gain = `${p.n} ${what}平均從 ${p.preMean} 分變成 ${p.postMean} 分（${signed(p.meanDiff)} 分），其中 ${p.improved} 個進步、${p.same} 個持平、${p.worse} 個退步。`;
+    const ci = p.ci95 ? `95% 信賴區間 ${signed(p.ci95[0])} 到 ${signed(p.ci95[1])} 分${p.clearGain ? '，整段都在 0 以上，這批資料裡的進步不太像偶然' : '，包含 0，還不能排除只是偶然'}。` : '人數太少，還算不出信賴區間。';
+    return `${gain}${ci}`;
+  }
+  async function effect() {
+    const scope = getScope();
+    const d = await api(`/effect?scope=${scope}${demoQs()}`);
+    const sup = getSup();
+    const fl = d.firstLast; const rt = d.retry;
+    const head = [supBar(sup), scopeTabs(d, scope)];
+    const intro = '用學員自己的練習紀錄做前後比較：前測＝第一次正式演練，後測＝最近一次；另外看「同案例重練」。不是實驗，下方「怎麼看這些數字」說明限制。';
+    if (!d.learnerCount) return page('Effect Estimate', '成效估算', intro, ...head, realToggle(d), h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '這個範圍還沒有學員。請先到「學員成果」換個範圍，或載入示範資料。')));
+    const pairRow = (p) => h('tr', null, h('th', { scope: 'row' }, p.name, p.demo ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '示範') : null), h('td', null, p.label.replace(/^案例\s*/, '')),
+      h('td', { class: 'num' }, String(p.pre)), h('td', { class: 'num' }, String(p.post)), h('td', { class: `num chg ${deltaClass(p.diff)}` }, signed(p.diff)));
+    const curvePts = d.curve.map((c) => ({ y: c.mean, color: c.n >= 5 ? C.COLOR.teal : C.COLOR.warn, tip: `第 ${c.attempt} 次・平均 ${c.mean} 分・${c.n} 位學員` }));
+    const axes = d.dims.filter((x) => x.n >= 2 && x.post != null).map((x) => ({ label: x.label, value: x.post / 100, display: `${Math.round(x.post)}%` }));
+    const comparePre = d.dims.filter((x) => x.n >= 2 && x.post != null).map((x) => x.pre / 100);
+    const relia = RELIA[fl.reliability || 'none'];
+    return page('Effect Estimate', '成效估算', intro, ...head, realToggle(d),
+      d.demoCount ? h('div', { class: 'inline-callout warn' }, h('strong', null, `目前包含 ${d.demoCount} 位示範（虛構）學員`),
+        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '示範資料只用來展示畫面，不是真實成效。給評審看真實結果時，請勾選上方「只看真實學員」。')) : null,
+      exportBar(scope, [['effect', '前後測 CSV'], ['learners', '學員成績 CSV'], ['sessions', '逐次演練 CSV']]),
+      fl.n ? h('section', { class: 'result-dash', 'aria-label': '前後測結果' },
+        h('div', { class: 'inline-callout' }, h('strong', null, '首次 vs 最近：'), h('span', null, ` ${headline(fl, '位學員')}`), ' ', h('span', { class: `chip ${relia[0]}` }, relia[1])),
+        h('div', { class: 'kpi-row five' },
+          tile(`${d.withTwoPlus}/${d.learnerCount}`, '可比較學員（≥2 次）'), tile(`${fl.preMean} → ${fl.postMean}`, '前測 → 後測平均'),
+          tile(signed(fl.meanDiff), '平均進步（分）'), tile(`${fl.improved}/${fl.n}`, '進步人數'),
+          tile(fl.dz == null ? '—' : `${fl.dz}`, `效果量 dz（${dzLabel(fl.dz)}）`)),
+        h('div', { class: 'dash-grid' },
+          card('第幾次演練的平均分', C.line({ points: curvePts, yMax: 100, width: 560, height: 230, xLabel: '第幾次正式演練', label: '學習曲線' }), '橘點＝練到該次的學員少於 5 位，參考性低；每次的案例不同，曲線會上下跳', true),
+          axes.length >= 3 ? card('五維能力：前測 vs 後測', C.radar({ axes, compare: comparePre, label: '五維前後測' }), '實線＝最近一次，虛線＝第一次（兩次都有五維評分的學員平均）') : null,
+          card('五維平均變化（達成 %）', h('table', { class: 'metrics' },
+            h('thead', null, h('tr', null, ['能力', '前測', '後測', '變化'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('tbody', null, d.dims.map((x) => h('tr', null, h('th', { scope: 'row' }, x.label), h('td', { class: 'num' }, x.pre == null ? '—' : String(x.pre)), h('td', { class: 'num' }, x.post == null ? '—' : String(x.post)),
+              h('td', { class: `num chg ${deltaClass(x.diff)}` }, signed(x.diff)))))), '每位學員第一次與最近一次的五維達成率平均')))
+        : h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '還沒有人完成 2 次以上正式演練，暫時無法比較前後。請學員多練幾個案例。')),
+      h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '同案例重練（最乾淨的比較）')),
+        rt.n ? [h('p', null, headline(rt, '次重練')), h('p', { class: 'muted small' }, '同一個案例、同一位學員，原次演練 vs 重練分支。案例相同，所以案例難易不會影響差距；但只有選擇重練的人才有，而且重練時已看過上次的線索。'),
+          h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
+            h('thead', null, h('tr', null, ['學員', '案例', '原次', '重練', '差'].map((t) => h('th', { scope: 'col' }, t)))), h('tbody', null, rt.pairs.map(pairRow))))]
+          : h('p', { class: 'muted' }, '這個範圍還沒有重練紀錄。學員在回饋頁按「從這一輪重練」後，這裡就會出現同案例的前後比較。')),
+      d.learners.length ? h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '每位學員的前後測')),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
+          h('thead', null, h('tr', null, ['學員', '次數', '前測', '後測', '差', '兩次案例'].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', null, d.learners.map((l) => h('tr', null,
+            h('th', { scope: 'row' }, h('a', { href: `#/team/${l.id}` }, l.name), l.className ? h('div', { class: 'muted small' }, `${l.className} 的班`) : null),
+            h('td', { class: 'num' }, String(l.attempts)), h('td', { class: 'num' }, String(l.pre)), h('td', { class: 'num' }, String(l.post)),
+            h('td', { class: `num chg ${deltaClass(l.diff)}` }, signed(l.diff)), h('td', null, l.sameCase ? '同案例' : '不同案例')))))) ) : null,
+      h('details', { class: 'fold-section' }, h('summary', null, '怎麼看這些數字'),
+        h('ul', { class: 'caveats' }, d.caveats.map((c) => h('li', null, c)),
+          h('li', null, '效果量 dz＝平均進步 ÷ 進步幅度的標準差（<0.2 微小、0.5 中等、0.8 以上大），人數少時會被高估。'),
+          h('li', null, '95% 信賴區間用配對 t 分布計算；進步分數不是常態分布、人數又少時，只是粗略參考。'))));
+  }
+
+  // ───────── 學員自己的成績 ─────────
+  async function me() {
+    const learner = getLearner();
+    if (!learner) {
+      return page('My Progress', '我的成績', '先在「情境演練」頁輸入你的名字，完成演練後，這裡會顯示你的成績圖表。',
+        h('div', { class: 'card' }, h('a', { class: 'btn small', href: '#/' }, '前往輸入姓名')));
+    }
+    try { return learnerView(await api(`/learners/${learner.id}/summary`), { supervisor: false }); } catch (e) {
+      localStorage.removeItem('drill.learner');
+      return page('My Progress', '我的成績', e.message, h('div', { class: 'card' }, h('a', { class: 'btn small', href: '#/' }, '回到演練重新輸入姓名')));
+    }
+  }
+
+  return { team, me, effect };
+};
