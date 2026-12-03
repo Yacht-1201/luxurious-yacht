@@ -111,6 +111,7 @@
   const ENGINE_TAG = {
     bedrock: 'Bedrock 辨識・預寫台詞',
     'bedrock-llm': 'Bedrock 辨識・AI 生成台詞',
+    llm: 'AI 辨識・AI 生成台詞',
     mock: '規則模擬',
     'mock-fallback': '模型連線失敗，本輪改用規則模擬',
     guarded: '超出演練範圍',
@@ -819,7 +820,10 @@
     if (status && status.mode === 'mock') {
       banners.push(h('div', { class: 'banner mock' }, h('strong', null, '目前是規則模擬模式，不是 AI。'),
         ' 系統以關鍵字規則辨識你的問法，客戶回覆是預先寫好的台詞，用來先走完流程。',
-        status.note ? ` ${status.note}` : ' 設定 BEDROCK_MODEL_ID 與 AWS_REGION（或 ANTHROPIC_API_KEY）後才會接通模型。'));
+        status.note ? ` ${status.note}` : ' 設定 ANTHROPIC_API_KEY 後才會接通 AI。'));
+    } else if (status && status.mode === 'llm') {
+      banners.push(h('div', { class: 'banner bedrock' }, h('strong', null, `AI（${status.model}）負責辨識你的問法，並生成客戶台詞。`),
+        ' 要揭露哪些線索由程式依案例規則決定；模型只拿到「允許揭露的事實」，檢查不過或連線失敗時會退回預寫台詞，並在該輪標示。'));
     } else if (status && status.mode === 'bedrock' && status.degraded) {
       banners.push(h('div', { class: 'banner mock' }, h('strong', null, `${status.label}。`),
         ' 每一輪的標籤會寫明哪一階段用了 Bedrock、哪一階段改用規則；Bedrock 恢復後會自動切回。'));
