@@ -129,6 +129,12 @@ async function api(req, res, url) {
   // 民眾體驗（不需要登入）：劇情腳本與簡化版櫃員演練。演練一律規則模式，且只給白名單內的情境。
   if (parts[0] === 'public') {
     if (method === 'GET' && parts[1] === 'scenarios' && parts.length === 2) return send(res, 200, publicmode.view());
+    if (method === 'GET' && parts[1] === 'threat' && parts.length === 3) {
+      const it = threat.view().feed.find((x) => x.id === parts[2]);
+      if (!it) throw new engine.HttpError(404, '找不到這則新型手法。');
+      const { id, date, title, summary, sourceUrl, sourceKind, period, type } = it;
+      return send(res, 200, { item: { id, date, title, summary, sourceUrl, sourceKind, period: period || '', type: type || '' }, guide: publicmode.guideFor(it) });
+    }
     if (method === 'POST' && parts[1] === 'sessions' && parts.length === 2) {
       const { caseId } = await readBody(req);
       if (typeof caseId !== 'string' || !publicmode.allowedCase(caseId)) throw new engine.HttpError(400, '民眾體驗沒有這個情境。');

@@ -252,36 +252,129 @@
   const dashCard = (title, node, caption) => h('div', { class: 'dash-card' },
     h('h3', null, title), node, caption ? h('p', { class: 'muted small dash-cap' }, caption) : null);
 
-  function rankPanel(intel) {
-    const C = window.shieldCharts;
-    let idx = 0;
-    const body = h('div', { class: 'dash-grid two' });
-    const tabs = h('div', { class: 'seg', role: 'group', 'aria-label': '統計期間' });
-    const draw = () => {
-      const p = intel.periods[idx];
-      clear(body);
-      const rows = (list) => list.map((r, i) => ({ ...r, color: i === 0 ? C.COLOR.navy : C.COLOR.teal }));
-      body.append(
-        dashCard('受理件數前五名', C.hbars({ rows: rows(p.byCount), label: `${p.label}受理件數前五名`, valueW: 80 }), '占當期受理詐欺案件比例'),
-        dashCard('財損前五名', C.hbars({ rows: rows(p.byLoss), label: `${p.label}財損前五名`, valueW: 130 }), '占當期財物損失比例（2025 全年另附金額）'));
-      [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === idx));
+  // ───────── 官方統計儀表（財損、類型、攔阻對比）─────────
+  const yiText = (yuan, d = 1) => `${(yuan / 1e8).toFixed(d)} 億`;
+  const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function statCountUp(el, to, fmt) {
+    if (el._raf) cancelAnimationFrame(el._raf);
+    const from = Number.isFinite(el._v) ? el._v : 0;
+    if (reducedMotion() || from === to) { el._v = to; el.textContent = fmt(to); return; }
+    const t0 = performance.now(); const dur = 1100;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur); const e = 1 - (1 - k) ** 3;
+      el._v = from + (to - from) * e; el.textContent = fmt(el._v);
+      if (k < 1) el._raf = requestAnimationFrame(step); else { el._v = to; el.textContent = fmt(to); }
     };
-    intel.periods.forEach((p, i) => tabs.append(h('button', { class: 'seg-btn', type: 'button', onclick: () => { idx = i; draw(); } }, p.label)));
+    el._raf = requestAnimationFrame(step);
+  }
+  const grouped = (n) => Math.round(n).toLocaleString('en-US');
+
+  function statsPanel(stats) {
+    if (!stats || !stats.periods || !stats.periods.length) return h('div', { class: 'card' }, '目前取不到官方統計。');
+    let cur = stats.periods.find((p) => p.id === 'ytd') || stats.periods[0];
+    const sel = h('select', { id: 'stat-period', 'aria-label': '統計期間', class: 'stat-select' },
+      stats.periods.map((p) => h('option', { value: p.id }, `${p.label}（${p.range}）`)));
+    sel.value = cur.id;
+    const total = h('span', { class: 'stat-num', id: 'stat-total' }, '0');
+    const cases = h('span', { class: 'stat-num sm', id: 'stat-cases' }, '0');
+    const perDay = h('span', { class: 'stat-num sm', id: 'stat-perday' }, '');
+    const ticker = h('span', { class: 'stat-num sm amber', id: 'stat-ticker' }, '0');
+    const rangeEl = h('span', { class: 'stat-range', id: 'stat-range' });
+    const bars = h('div', { class: 'stat-bars', id: 'stat-bars' });
+    const cols = h('div', { class: 'stat-cols', id: 'stat-cols' });
+    const ratio = h('div', { class: 'stat-ratio', id: 'stat-ratio' });
+    const compareNote = h('p', { class: 'stat-note', id: 'stat-compare-note' });
+    let t0 = Date.now(); let tickTimer = null;
+
+    function draw() {
+      const p = cur;
+      rangeEl.textContent = `${p.label}・${p.range}`;
+      statCountUp(total, p.loss, grouped);
+      statCountUp(cases, p.cases, grouped);
+      perDay.textContent = `${(p.perDay / 1e8).toFixed(2)} 億元`;
+      t0 = Date.now();
+      // 長條圖：各類型財損（動畫展開）
+      clear(bars);
+      const maxT = Math.max(...p.types.map((t) => t.loss), 1);
+      for (const t of p.types) {
+        const fill = h('span', { class: 'stat-fill' });
+        bars.append(h('div', { class: 'stat-bar-row', 'data-type': t.name },
+          h('span', { class: 'stat-bar-label' }, t.name),
+          h('span', { class: 'stat-track' }, fill),
+          h('span', { class: 'stat-bar-val' }, `${yiText(t.loss)}・${((t.loss / p.loss) * 100).toFixed(0)}%`)));
+        requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.max(2, (t.loss / maxT) * 100)}%`; }));
+      }
+      // 被騙 vs 攔阻：各月並排
+      clear(cols);
+      const months = p.compare.months;
+      const maxM = Math.max(...months.map((m) => Math.max(m.loss, m.prevent || 0)), 1);
+      for (const m of months) {
+        const l = h('span', { class: 'stat-col loss', title: `${m.label} 被騙 ${yiText(m.loss, 2)}` });
+        const a = m.prevent === null ? h('span', { class: 'stat-col none', title: `${m.label} 攔阻金額官方尚未公布` }) : h('span', { class: 'stat-col stop', title: `${m.label} 攔阻 ${yiText(m.prevent, 2)}` });
+        cols.append(h('div', { class: 'stat-month', 'data-m': m.label },
+          h('div', { class: 'stat-pair' }, l, a),
+          h('span', { class: 'stat-mlabel' }, m.label)));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          l.style.height = `${Math.max(3, (m.loss / maxM) * 100)}%`;
+          if (m.prevent !== null) a.style.height = `${Math.max(3, (m.prevent / maxM) * 100)}%`;
+          else a.style.height = '100%';
+        }));
+      }
+      // 攔阻占比
+      const c = p.compare;
+      const pct = c.share === null ? 0 : c.share * 100;
+      clear(ratio);
+      const pctEl = h('span', { class: 'stat-pct', id: 'stat-pct' }, '0');
+      ratio.append(h('div', { class: 'stat-donut', style: `--pct:0` }, h('div', { class: 'stat-donut-in' }, pctEl, h('span', { class: 'stat-pct-u' }, '%'))),
+        h('div', { class: 'stat-ratio-txt' },
+          h('strong', null, `每 100 元詐騙金額，約有 ${pct.toFixed(0)} 元被攔下`),
+          h('span', { class: 'muted small' }, `${c.range}：被騙 ${yiText(c.loss)}、攔阻 ${yiText(c.prevent)}`)));
+      const donut = ratio.querySelector('.stat-donut');
+      statCountUp(pctEl, pct, (v) => v.toFixed(0));
+      requestAnimationFrame(() => requestAnimationFrame(() => { donut.style.setProperty('--pct', pct.toFixed(1)); }));
+      compareNote.textContent = c.fallback
+        ? `這個期間最新一個月的攔阻金額官方還沒公布，所以改用最近一個兩者都有的月份（${c.range}）來比。占比 = 攔阻 ÷（被騙＋攔阻）。`
+        : `只比較兩者都有公布的月份（${c.range}）。占比 = 攔阻 ÷（被騙＋攔阻）。`;
+    }
+    sel.addEventListener('change', () => { cur = stats.periods.find((p) => p.id === sel.value) || cur; draw(); });
+    // 推估跳動：用這段期間的平均速度，換算「打開頁面之後」大約又被騙多少；明確標示為推估
+    tickTimer = setInterval(() => {
+      if (!document.body.contains(ticker)) { clearInterval(tickTimer); return; }
+      ticker.textContent = grouped(cur.perSecond * ((Date.now() - t0) / 1000));
+    }, 100);
+    const panel = h('section', { class: 'section rank-panel stats-panel', 'aria-label': '官方詐騙統計' },
+      h('div', { class: 'stat-head' },
+        h('div', null, h('h2', null, '官方統計：被騙多少、攔下多少'), rangeEl),
+        h('label', { class: 'stat-pick' }, '統計期間', sel)),
+      h('div', { class: 'stat-hero' },
+        h('div', { class: 'stat-hero-main' },
+          h('span', { class: 'stat-cap' }, '這段期間，全台電信網路詐欺被騙走的總金額'),
+          h('div', { class: 'stat-big' }, total, h('span', { class: 'stat-unit' }, '元')),
+          h('span', { class: 'stat-sub' }, '依官方月統計加總')),
+        h('div', { class: 'stat-kpis' },
+          h('div', { class: 'stat-kpi' }, h('span', { class: 'stat-cap' }, '受理件數'), h('div', null, cases, h('span', { class: 'stat-unit sm' }, '件'))),
+          h('div', { class: 'stat-kpi' }, h('span', { class: 'stat-cap' }, '平均每天被騙'), h('div', null, perDay)),
+          h('div', { class: 'stat-kpi' }, h('span', { class: 'stat-cap' }, '推估：打開頁面後又被騙'), h('div', null, ticker, h('span', { class: 'stat-unit sm' }, '元')), h('span', { class: 'stat-sub' }, '用平均速度推算，不是即時通報')))),
+      h('div', { class: 'stat-grid' },
+        h('div', { class: 'stat-card' }, h('h3', null, '各類型被騙金額'), bars, h('p', { class: 'stat-note' }, '各月前五名類型的金額加總；類型當月沒進前五名就不計入，所以加總會略低於總額。')),
+        h('div', { class: 'stat-card' }, h('h3', null, '被騙金額 vs 攔阻金額（逐月）'),
+          h('div', { class: 'stat-legend' }, h('span', { class: 'lg loss' }, '被騙'), h('span', { class: 'lg stop' }, '攔阻')),
+          cols, ratio, compareNote)),
+      h('p', { class: 'stat-note foot' }, '資料來源：',
+        h('a', { href: stats.source.url, target: '_blank', rel: 'noopener noreferrer' }, `${stats.source.publisher}「${stats.source.name}」`),
+        `（收錄日 ${stats.source.retrievedAt}）。${stats.source.lossScope}${stats.source.preventScope}`));
     draw();
-    return h('section', { class: 'section rank-panel', 'aria-label': '官方詐騙排行' },
-      h('div', { class: 'panel-head' },
-        h('h2', null, '官方統計：最多人受害的詐騙手法'), tabs),
-      body,
-      h('p', { class: 'muted small' }, '資料來源：',
-        h('a', { href: intel.source.url, target: '_blank', rel: 'noopener noreferrer' }, `${intel.source.publisher}「${intel.source.name}」`),
-        `（收錄日 ${intel.source.retrievedAt}）。${intel.source.note}`));
+    return panel;
   }
 
   function feedPanel(intel, personaOf = () => 'calm') {
     const todayCount = intel.feed.filter((i) => i.date === intel.today).length;
+    const canEdit = role() === 'supervisor';
     const itemEl = (it) => {
       let act;
-      if (!it.draft) {
+      if (!it.draft && !canEdit) {
+        act = null;
+      } else if (!it.draft) {
         act = h('button', { class: 'btn small', type: 'button', onclick: async (e) => {
           const b = e.currentTarget;
           b.disabled = true; b.textContent = '生成中…';
@@ -293,8 +386,10 @@
         } }, '轉成演練草稿');
       } else if (it.draft.status === 'published') {
         act = h('button', { class: 'btn small accent', type: 'button', onclick: () => startCase(it.draft.id, personaOf(), null, true) }, '開始演練 →');
-      } else {
+      } else if (canEdit) {
         act = h('a', { class: 'btn small ghost dark', href: '#/learning' }, '草稿待覆核 → 前往發布');
+      } else {
+        act = null;
       }
       return h('article', { class: `feed-item${it.date === intel.today ? ' today' : ''}` },
         h('div', { class: 'feed-top' },
@@ -305,7 +400,8 @@
         h('strong', null, it.title),
         h('p', { class: 'muted small feed-sum' }, it.summary),
         h('div', { class: 'feed-act' },
-          h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'), act));
+          h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'),
+          h('a', { class: 'small', href: `#/intel/${it.id}`, 'data-detail': it.id }, '怎麼防範 →'), act));
     };
 
     const form = h('form', { class: 'work-form feed-form' });
@@ -336,10 +432,10 @@
       h('div', { class: 'panel-head' },
         h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
         h('span', { class: 'muted small' }, `更新日 ${intel.feed[0]?.date || intel.today}`)),
-      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體；新聞只當線索，請自己改寫成匿名摘要並對照官方。每一則都要經你覆核發布，才會變成可演練的案例。'),
+      h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, canEdit ? '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體；新聞只當線索，請自己改寫成匿名摘要並對照官方。每一則都要經你覆核發布，才會變成可演練的案例。' : '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體。點「怎麼防範」可以看這類手法怎麼運作、誰容易上當、怎麼預防與萬一遇到怎麼辦。新手法要經主管覆核發布，才會變成可演練的案例。'),
       h('div', { class: 'feed-grid' }, shown.map(itemEl)),
       rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(itemEl))) : null,
-      h('details', { class: 'feed-add' }, h('summary', null, '＋ 收錄今天的新手法'), form));
+      canEdit ? h('details', { class: 'feed-add' }, h('summary', null, '＋ 收錄今天的新手法'), form) : null);
   }
 
   const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
@@ -435,8 +531,83 @@
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
+  // ───────── 民眾版防詐情報：只有每日新型手法；點進去看怎麼防範 ─────────
+  const bullets = (list, cls = 'pub-tips') => h('ul', { class: cls }, list.map((t) => h('li', null, t)));
+  const steps = (list) => h('ol', { class: 'guide-steps' }, list.map((t) => h('li', null, t)));
+
+  async function renderPublicIntel(seq) {
+    const intel = await api('/threat-intel');
+    if (seq !== routeSeq) return;
+    clear($app);
+    const card = (it) => h('article', { class: `feed-item${it.date === intel.today ? ' today' : ''}`, 'data-id': it.id },
+      h('div', { class: 'feed-top' },
+        h('span', { class: 'chip kind' }, it.date === intel.today ? `今日 ${it.date}` : it.date),
+        it.type ? h('span', { class: 'chip key' }, it.type) : null,
+        h('span', { class: `chip ${it.sourceKind === 'news' ? 'weak' : 'fit'}` }, it.sourceKind === 'news' ? '新聞來源' : '官方來源')),
+      h('strong', null, it.title),
+      h('p', { class: 'muted small feed-sum' }, it.summary),
+      h('div', { class: 'feed-act' },
+        h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'),
+        h('a', { class: 'btn small accent', href: `#/intel/${it.id}`, 'data-detail': it.id }, '怎麼防範 →')));
+    const shown = intel.feed.slice(0, 6);
+    const rest = intel.feed.slice(6);
+    const todayCount = intel.feed.filter((i) => i.date === intel.today).length;
+    put(h('div', { class: 'page pub-intel' },
+      h('section', { class: 'workspace-title work-home' },
+        h('div', { class: 'eyebrow' }, 'Daily Scam Alerts'),
+        h('h1', null, '防詐情報：每日新型手法'),
+        h('p', null, '最近流行的詐騙手法。點進去可以看這類手法怎麼運作、哪些人容易上當、怎麼預防，萬一不幸遇到又該怎麼辦。')),
+      h('section', { class: 'section feed-panel', 'aria-label': '每日新型手法' },
+        h('div', { class: 'panel-head' },
+          h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
+          h('span', { class: 'muted small' }, `更新日 ${intel.feed[0]?.date || intel.today}`)),
+        h('div', { class: 'feed-grid' }, shown.map(card)),
+        rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(card))) : null),
+      h('div', { class: 'card pub-hotline' }, h('strong', null, '遇到可疑訊息或電話，先撥 165 反詐騙諮詢專線（24 小時）。'), h('span', { class: 'muted small' }, ' 不確定時先掛電話，自己查證。')),
+      h('p', { class: 'muted small', style: 'margin-top:14px' }, '本頁整理自官方與主要新聞來源，人物與情境均為匿名摘要，僅供防詐教育。')));
+  }
+
+  async function renderIntelDetail(seq, id) {
+    const data = await api(`/public/threat/${encodeURIComponent(id)}`);
+    if (seq !== routeSeq) return;
+    clear($app);
+    const { item, guide: g } = data;
+    const sec = (title, ...body) => h('section', { class: 'card guide-sec' }, h('h2', null, title), ...body);
+    put(h('div', { class: 'page guide-page' },
+      h('a', { class: 'btn ghost dark small', href: '#/intel', id: 'guide-back' }, '← 回防詐情報'),
+      h('section', { class: 'workspace-title work-home' },
+        h('div', { class: 'feed-top' },
+          h('span', { class: 'chip kind' }, item.date),
+          h('span', { class: 'chip key' }, g.name),
+          h('span', { class: `chip ${item.sourceKind === 'news' ? 'weak' : 'fit'}` }, item.sourceKind === 'news' ? '新聞來源' : '官方來源')),
+        h('h1', null, item.title),
+        h('p', null, item.summary),
+        h('a', { class: 'small', href: item.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, item.period ? `${item.period}・看原始來源 ↗` : '看原始來源 ↗')),
+      h('div', { class: 'card guide-key', id: 'guide-key' }, h('span', { class: 'tag' }, '一句話重點'), h('strong', null, g.oneLine),
+        g.caseNote ? h('p', { class: 'muted' }, g.caseNote) : null),
+      sec('這種手法是怎麼運作的', steps(g.how)),
+      sec('常見警訊，出現就先停下來', bullets(g.signs)),
+      sec('哪些人比較容易上當', h('div', { class: 'guide-who' }, g.who.map((w) => h('div', { class: 'guide-who-item' }, h('strong', null, w.who), h('span', { class: 'muted small' }, w.why))))),
+      sec('怎麼預防', bullets(g.prevent)),
+      h('section', { class: 'card guide-sec guide-urgent', id: 'guide-urgent' },
+        h('h2', null, '萬一不幸發生了，怎麼辦？'),
+        h('h3', null, '馬上做（越快越好）'), steps(g.urgent),
+        h('h3', null, '接下來'), bullets(g.next),
+        h('h3', null, '保存這些證據，不要刪除'), bullets(g.help.evidence),
+        h('p', { class: 'muted' }, g.help.reminder)),
+      sec('可以向誰求助', h('div', { class: 'guide-help' }, g.help.contacts.map((c) => h('div', { class: 'guide-help-item' },
+        h('strong', null, c.name), h('span', { class: 'guide-how' }, c.how), h('span', { class: 'muted small' }, c.use))))),
+      sec('給家人與朋友的小提醒', bullets(g.family),
+        g.myth ? h('div', { class: 'guide-myth' }, h('span', { class: 'tag' }, '常見迷思'), h('strong', null, g.myth.myth), h('span', null, g.myth.fact)) : null),
+      role() === 'public' && g.experience ? h('div', { class: 'work-actions' },
+        h('a', { class: 'btn', href: `#/public/${g.experience.id}`, id: 'guide-try' }, `親身體驗一次：${g.experience.title}`)) : null,
+      h('p', { class: 'muted small' }, '以上是教育用的整理，不是法律意見。實際處理請以 165、警察機關與你的銀行的指示為準。')));
+  }
+
   // 防詐情報：官方統計、每日新型手法，以及依官方排行分組的手法分類（每類可直接練習）。
-  async function renderIntel(seq) {
+  async function renderIntel(seq, itemId) {
+    if (itemId) { await renderIntelDetail(seq, itemId); return; }
+    if (role() === 'public') { await renderPublicIntel(seq); return; }
     const [cases, intel] = await Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]);
     if (seq !== routeSeq) return;
     clear($app);
@@ -458,10 +629,10 @@
         h('h1', null, '防詐情報'),
         h('p', null, '官方受害統計與每日新型手法。先看詐騙集團最近在做什麼，再回到「情境演練」練習怎麼問。')),
       intel ? h('div', { class: 'intel-kpis' },
-        h('span', { class: 'chip kind' }, `統計收錄日 ${intel.source.retrievedAt}`),
+        h('span', { class: 'chip kind' }, `統計收錄日 ${(intel.stats && intel.stats.source.retrievedAt) || intel.source.retrievedAt}`),
         h('span', { class: 'chip key' }, todayCount ? `今日新增 ${todayCount} 則` : `共 ${intel.feed.length} 則新型手法`),
         h('span', { class: 'chip fit' }, `已轉成演練 ${published} 則`)) : null,
-      intel ? rankPanel(intel) : h('div', { class: 'card' }, '目前取不到官方統計。'),
+      intel ? statsPanel(intel.stats) : h('div', { class: 'card' }, '目前取不到官方統計。'),
       intel ? feedPanel(intel) : null,
       groupCards.length ? h('section', { class: 'section', 'aria-label': '手法分類' },
         h('div', { class: 'panel-head' }, h('h2', null, '手法分類與對應演練')),
@@ -471,7 +642,7 @@
   }
 
   // ───────── 身分與導覽列：民眾（未登入）／學員／主管 ─────────
-  // 民眾只看得到「防詐情報」「民眾體驗」；學員多「情境演練」「我的成績」「教材工作臺」；主管多班級與教材審核相關頁面。
+  // 民眾：民眾體驗（登入前的首頁）、防詐情報；學員多「情境演練」「我的成績」「教材工作臺」；主管多班級與教材審核相關頁面。
   // 主管身分存在這個分頁（sessionStorage，關閉分頁就登出）；學員身分記在這台電腦（localStorage）。
   function role() {
     const r = sessionStorage.getItem('sl.role');
@@ -482,7 +653,7 @@
   }
   const ALL_ROLES = ['public', 'learner', 'supervisor'];
   const NAV = [
-    ['#/intel', '防詐情報', ALL_ROLES], ['#/public', '民眾體驗', ALL_ROLES],
+    ['#/public', '民眾體驗', ['public']], ['#/intel', '防詐情報', ALL_ROLES],
     ['#/', '情境演練', ['learner']], ['#/me', '我的成績', ['learner']],
     ['#/team', '學員成果', ['supervisor']], ['#/effect', '成效估算', ['supervisor']], ['#/report', '班級週報', ['supervisor']],
     ['#/research', '案例研究', ['supervisor']], ['#/organization', '組織能力', ['supervisor']],
@@ -508,7 +679,7 @@
     if (r === 'supervisor') supLogout();
     sessionStorage.removeItem('sl.role');
     refreshChrome();
-    go('#/intel');
+    go('#/public');
   }
   function renderAuth() {
     const box = document.getElementById('auth-box');
@@ -1644,6 +1815,15 @@
   // ───────── 路由 ─────────
   let routeSeq = 0;
   async function route() {
+    const mine = routeSeq + 1;
+    await routeCore();
+    // 保險：任何分支若沒畫出東西，不要留下空白頁
+    if (mine === routeSeq && !$app.firstChild) {
+      put(h('div', { class: 'card' }, h('h2', null, '這個頁面沒有顯示內容'), h('p', null, '請按「重新載入」。若仍然空白，請把網址和你目前的身分（民眾、學員或主管）告訴負責人。'),
+        h('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, '重新載入')));
+    }
+  }
+  async function routeCore() {
     const seq = ++routeSeq;
     speech.stop();
     clear($app);
@@ -1661,9 +1841,12 @@
       const r = role();
       const need = NEED[parts[0]];
       if (need && !need.includes(r)) { renderGate(need); return; }
-      if (parts[0] === 'intel') { await renderIntel(seq); return; }
-      if (parts[0] === 'public') { await renderPublic(seq, parts[1]); return; }
-      if (!parts[0] && r !== 'learner') { go(r === 'supervisor' ? '#/team' : '#/intel'); return; }
+      if (parts[0] === 'intel') { await renderIntel(seq, parts[1]); return; }
+      if (parts[0] === 'public') {
+        if (r !== 'public') { go(r === 'supervisor' ? '#/team' : '#/'); return; } // 民眾體驗只在登入前的首頁；學員、主管登入後不顯示
+        await renderPublic(seq, parts[1]); return;
+      }
+      if (!parts[0] && r !== 'learner') { go(r === 'supervisor' ? '#/team' : '#/public'); return; }
       if (active) {
         const view = await ((active === 'learning' && r === 'learner' && views.studentWorkshop ? views.studentWorkshop : (views[active] || teamViews[active])))(parts[1], status?.shieldlabAI, parts[2]);
         if (seq === routeSeq) { clear($app); put(view); }
@@ -1686,7 +1869,7 @@
       clear($app);
       localStorage.removeItem(LS_KEY);
       put(h('div', { class: 'card' }, h('h2', null, '目前無法載入'), h('p', null, e.message),
-        h('button', { class: 'btn', type: 'button', onclick: () => go('#/') }, '回到選案')));
+        h('button', { class: 'btn', type: 'button', onclick: () => (role() === 'public' ? route() : go('#/')) }, role() === 'public' ? '重新載入' : '回到選案')));
     }
   }
 
