@@ -426,8 +426,8 @@
       } catch (err) { toast(err.message); btn.disabled = false; }
     });
 
-    const shown = intel.feed.slice(0, 4);
-    const rest = intel.feed.slice(4);
+    const shown = intel.feed.slice(0, 6);
+    const rest = intel.feed.slice(6);
     return h('section', { class: 'section feed-panel', 'aria-label': '每日新型手法' },
       h('div', { class: 'panel-head' },
         h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),

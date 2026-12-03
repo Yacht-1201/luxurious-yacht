@@ -742,7 +742,8 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 /* 防詐情報：求助與通報管道 */
 .help-channels { margin-top: 22px; }
 .help-warn { margin: 8px 0 14px; background: #fff4f2; border-color: #f2b8ae; }
-.help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .help-grid { grid-template-columns: 1fr; } }
 .help-group h3 { margin: 0 0 10px; font-size: 1.02rem; }
 .help-group.urgent { border-color: #e9a99b; background: #fffaf8; }
 .help-item { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line, #e5e7eb); }
@@ -750,3 +751,10 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .help-how { font-weight: 600; }
 .help-how a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .how-to-play { margin-top: 18px; }
+
+/* 格子一致：同一排的卡片同高、同位置（.card + .card 的上邊距只給直向堆疊用，格子裡不要） */
+.mode-grid > .card, .help-grid > .card, .learning-grid > .card, .research-grid > .card, .intel-groups > *, .feed-grid > * { margin-top: 0; }
+.mode-grid, .help-grid, .learning-grid, .research-grid, .intel-groups, .feed-grid { align-items: stretch; }
+.feed-grid .feed-item { height: 100%; }
+.help-grid .help-group { height: 100%; }
+.pub-home .pub-card { display: flex; flex-direction: column; height: 100%; }
