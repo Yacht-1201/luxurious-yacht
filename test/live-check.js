@@ -22,9 +22,9 @@ function run(control, extraEnv = {}, fake = true) {
   return { code: r.status, out: r.stdout + r.stderr };
 }
 
-test('沒設定 Bedrock：說明目前是規則模擬，結束碼 2', () => {
+test('沒設定 AI：說明目前是規則模擬，結束碼 2', () => {
   const r = run({}, {}, false);
-  assert.equal(r.code, 2); assert.match(r.out, /不是 Bedrock 模式/); assert.doesNotMatch(r.out, /AKIA|secret/i);
+  assert.equal(r.code, 2); assert.match(r.out, /沒有接通 AI/); assert.doesNotMatch(r.out, /AKIA|secret/i);
 });
 test('一切正常：兩輪語意辨識與客戶台詞都走 Bedrock，頁首一致，結束碼 0', () => {
   const r = run({});
