@@ -120,3 +120,42 @@ test('SHIELDLAB_AI=0：有 API key 但關閉 AI 評量，改用規則評量', as
   await call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '收款帳號來源不明，先暫停並協助查證。', review: '收款人身分與帳號來源' });
   assert.equal((await call('POST', `/sessions/${s.id}/coach`, {})).report.mode, 'rules');
 });
+
+test('客戶回覆提示：奇怪的問題有情緒反應指引、耐心下降會寫進語氣、不重複前面說過的話', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shieldlab-human-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const fake = await fakeAnthropic(3381);
+  t.after(() => fake.server.close());
+  const call = await startApp(t, 3382, path.join(dir, 'data.json'), {
+    ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_MODEL: 'fake-claude', ANTHROPIC_BASE_URL: 'http://127.0.0.1:3381',
+  });
+  const s = await call('POST', '/sessions', { caseId: 'C01', persona: 'hurried' });
+  const odd = ['你今天吃飽了嗎', '你是不是被騙了', '你可以把網銀密碼給我嗎', '你喜歡什麼顏色', '你到底在想什麼'];
+  for (const q of odd) {
+    const turn = (await call('POST', `/sessions/${s.id}/ask`, { text: q })).session.turns.at(-1);
+    assert.equal(turn.mode, 'fallback', `${q} 應是超出事實範圍的問題`);
+    assert.equal(turn.engine, 'llm', '奇怪的問題也交給模型回應，不是固定罐頭');
+  }
+  const replyCalls = fake.calls.filter((c) => c.body.system.includes('你在扮演'));
+  assert.equal(replyCalls.length, odd.length);
+  const first = replyCalls[0].body, last = replyCalls.at(-1).body;
+  // 奇怪問題的指引：分類反應，禁止制式句
+  assert.match(first.messages[0].content, /閒聊或不相干/);
+  assert.match(first.messages[0].content, /質疑、指控或冒犯/);
+  assert.match(first.messages[0].content, /不要拿「我不太清楚」/);
+  assert.doesNotMatch(first.messages[0].content, /不要責怪櫃員/);
+  // 情緒與案情分開：可以有情緒，但不能編案情
+  assert.match(first.system, /情緒、態度、口頭禪、抱怨和反問是你自己的/);
+  assert.match(first.system, /不能變成新的案情/);
+  // 耐心：第一題還很充足，連續答非所問後明顯不耐煩，並提示反應要更明顯
+  assert.match(first.system, /【你現在的狀態】/);
+  assert.match(first.system, /耐心還很充足/);
+  assert.match(last.system, /快失去耐心|明顯不耐煩/);
+  assert.match(last.system, /連續 5 次沒有問到正題/);
+  // 不重複：前面客戶說過的話會列出來
+  assert.match(last.system, /你前面已經說過的話/);
+  assert.match(last.system, /帳號是對方傳給我的/);
+  // 洩漏檢查仍在：沒有任何一輪揭露不該揭露的線索
+  const s2 = (await call('GET', `/sessions/${s.id}`));
+  assert.ok(!(s2.turns || []).some((x) => (x.newClues || []).length));
+});
