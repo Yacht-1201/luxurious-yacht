@@ -1,8 +1,9 @@
 'use strict';
 // 上台前的現場檢查：用「你上台的那台電腦、那組設定」實際跑一個示範案例兩輪，
-// 印出每一輪「語意辨識」和「客戶台詞」各自走 Bedrock 還是規則、失敗在哪一階段，以及頁首會顯示什麼，並檢查兩者是否一致。
+// 印出每一輪「語意辨識」和「客戶台詞」各自走 AI 還是規則、失敗在哪一階段，以及頁首會顯示什麼。
 // 用法（在專案資料夾、設定和 npm start 相同的終端機）：  npm run check:live
-// 這支腳本不會印出任何金鑰或憑證，只印「有沒有設定」。需要連網並有 Bedrock 權限；會用到少量模型額度（約 4 次呼叫）。
+// 這支腳本不會印出任何金鑰或憑證，只印「有沒有設定」。需要連網；會用到少量模型額度（約 4 次呼叫）。
+// 主要接法是 Anthropic API key；舊的 Bedrock 接法也能檢查。
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -22,10 +23,14 @@ const yes = (v) => (v ? '有' : '沒有');
 async function main() {
   const env = process.env;
   console.log('── 設定（只顯示有沒有，不顯示內容）──');
-  console.log(`SHIELDLAB_AI：${yes(env.SHIELDLAB_AI === '1')}　FORCE_MOCK：${env.FORCE_MOCK === '1' ? '開（會強制用規則）' : '關'}`);
-  console.log(`BEDROCK_MODEL_ID：${env.BEDROCK_MODEL_ID?.trim() ? env.BEDROCK_MODEL_ID.trim() : '沒有'}　AWS_REGION：${env.AWS_REGION?.trim() || '沒有'}`);
-  console.log(`BEDROCK_GENERATE_REPLY：${env.BEDROCK_GENERATE_REPLY === '1' ? '開（客戶台詞由模型生成）' : '關（客戶台詞是預寫的）'}`);
-  console.log(`AWS 憑證：${yes(env.AWS_ACCESS_KEY_ID || env.AWS_PROFILE || env.AWS_SESSION_TOKEN || env.AWS_WEB_IDENTITY_TOKEN_FILE)}（只看環境變數；SSO 或其他來源要以實際呼叫為準）`);
+  console.log(`ANTHROPIC_API_KEY：${yes(env.ANTHROPIC_API_KEY)}　ANTHROPIC_MODEL：${env.ANTHROPIC_MODEL?.trim() || '沒有（用預設）'}`);
+  const aiExtras = env.FORCE_MOCK !== '1' && (env.SHIELDLAB_AI === '1' || (env.ANTHROPIC_API_KEY && env.SHIELDLAB_AI !== '0'));
+  console.log(`AI 評量與草稿：${aiExtras ? '開' : '關'}　FORCE_MOCK：${env.FORCE_MOCK === '1' ? '開（會強制用規則）' : '關'}`);
+  if (env.BEDROCK_MODEL_ID?.trim()) {
+    console.log(`（舊接法）BEDROCK_MODEL_ID：${env.BEDROCK_MODEL_ID.trim()}　AWS_REGION：${env.AWS_REGION?.trim() || '沒有'}${env.ANTHROPIC_API_KEY ? '　← 有 API key 時不會使用' : ''}`);
+    console.log(`BEDROCK_GENERATE_REPLY：${env.BEDROCK_GENERATE_REPLY === '1' ? '開（客戶台詞由模型生成）' : '關（客戶台詞是預寫的）'}`);
+    console.log(`AWS 憑證：${yes(env.AWS_ACCESS_KEY_ID || env.AWS_PROFILE || env.AWS_SESSION_TOKEN || env.AWS_WEB_IDENTITY_TOKEN_FILE)}（只看環境變數；SSO 或其他來源要以實際呼叫為準）`);
+  }
 
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'shieldlab-live-'));
   process.env.SESSIONS_FILE = path.join(temp, 'check.json');
@@ -45,14 +50,6 @@ async function main() {
 
     const before = (await call('/status')).data;
     console.log(`\n── 頁首目前顯示 ──\n${before.label}`);
-    if (before.mode !== 'bedrock') {
-      console.log('\n結論：目前不是 Bedrock 模式，上台時會是規則模擬（頁首也會這樣標示）。');
-      console.log('要用 Bedrock：.env 或終端機要有 BEDROCK_MODEL_ID、AWS_REGION 和 AWS 憑證，並且 FORCE_MOCK 不能開。');
-      exit = 2;
-      return;
-    }
-    console.log(`模式：Bedrock（${before.model}，${before.region}）；客戶台詞生成：${before.replyGeneration ? '開' : '關'}`);
-
     // 依案例挑兩個「一定有線索可回答」的問題，這樣客戶台詞階段才會真的被叫用
     const { getCase } = require('../lib/cases');
     const questions = [];
@@ -61,6 +58,43 @@ async function main() {
       if (q && !questions.includes(q)) questions.push(q);
       if (questions.length === 2) break;
     }
+
+    if (before.mode === 'llm') {
+      console.log(`模式：Anthropic（${before.model}）`);
+      const started = await call('/sessions', { caseId: CASE_ID, persona: 'calm' });
+      if (!started.data.id) throw new Error(`無法建立演練（HTTP ${started.status}）`);
+      console.log(`\n── 在案例 ${CASE_ID} 實際問兩輪 ──`);
+      const problems = [];
+      const tag = (e) => (e === 'llm' ? 'AI ✓' : e === 'mock-fallback' ? '規則／預寫（AI 失敗後的備援）' : e);
+      for (const [i, q] of questions.entries()) {
+        const ask = await call(`/sessions/${started.data.id}/ask`, { text: q });
+        const turn = ask.data.session?.turns?.at(-1);
+        console.log(`\n第 ${i + 1} 輪（${ask.ms} ms）櫃員：${q}`);
+        if (!turn) { console.log(`  失敗：HTTP ${ask.status}，${ask.data.error || ''}`); problems.push(`第 ${i + 1} 輪沒有回應`); continue; }
+        const st = turn.stages || {};
+        console.log(`  客戶：${turn.reply}`);
+        console.log(`  語意辨識：${tag(st.semantic?.engine)}${st.semantic?.error ? `　錯誤：${st.semantic.error}` : ''}`);
+        console.log(`  客戶台詞：${tag(st.reply?.engine)}${st.reply?.error ? `　原因：${st.reply.error}` : ''}`);
+        if (st.semantic?.engine !== 'llm') problems.push(`第 ${i + 1} 輪語意辨識沒走 AI（${st.semantic?.error || st.semantic?.engine}）`);
+        if (st.reply?.engine !== 'llm') problems.push(`第 ${i + 1} 輪客戶台詞沒走 AI（${st.reply?.error || st.reply?.engine}）`);
+      }
+      console.log('\n── 結論 ──');
+      if (!problems.length) console.log('兩輪的語意辨識與客戶台詞都由 AI 處理。');
+      else {
+        exit = 1;
+        for (const p of problems) console.log(`・${p}`);
+        console.log('InvalidApiKey＝金鑰錯誤；RateLimited＝額度或速率限制；TimeoutError＝連線逾時。請把上面整段輸出貼給我。');
+      }
+      return;
+    }
+    if (before.mode !== 'bedrock') {
+      console.log('\n結論：目前沒有接通 AI，上台時會是規則模擬（頁首也會這樣標示）。');
+      console.log('要接通 AI：在 .env 或終端機設定 ANTHROPIC_API_KEY，並且 FORCE_MOCK 不能開。');
+      exit = 2;
+      return;
+    }
+    console.log(`模式：Bedrock（${before.model}，${before.region}）；客戶台詞生成：${before.replyGeneration ? '開' : '關'}`);
+
     const started = await call('/sessions', { caseId: CASE_ID, persona: 'calm' });
     if (!started.data.id) throw new Error(`無法建立演練（HTTP ${started.status}）`);
     const id = started.data.id;

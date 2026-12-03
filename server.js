@@ -21,8 +21,14 @@ const classReport = require('./lib/report').report;
 const exporter = require('./lib/export');
 const { listCases, getCase, DATA_DIR } = require('./lib/cases');
 
-const HOST = '127.0.0.1';
 // 預設僅限本機。需要給同學透過隧道網址試用時，才以 ALLOW_TUNNEL_HOST=trycloudflare.com 額外放行該網域。
+// 部署到 Render 時：Render 會提供 RENDER=true 與 RENDER_EXTERNAL_HOSTNAME，自動放行該網址並對外監聽。
+// 其他主機可用 PUBLIC_HOSTS=example.com,www.example.com 放行指定網域。
+const ON_RENDER = process.env.RENDER === 'true';
+const PUBLIC_HOSTS = [process.env.RENDER_EXTERNAL_HOSTNAME, ...String(process.env.PUBLIC_HOSTS || '').split(',')]
+  .map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
+const IS_PUBLIC = ON_RENDER || PUBLIC_HOSTS.length > 0;
+const HOST = process.env.HOST || (IS_PUBLIC ? '0.0.0.0' : '127.0.0.1');
 const TUNNEL_SUFFIX = (process.env.ALLOW_TUNNEL_HOST || '').trim().toLowerCase().replace(/^\./, '');
 const PORT = Number(process.env.PORT) || 3000;
 // 主管 PIN（選用）：設定後，主管功能（組織能力、教材覆核、學員成果、收錄新手法、清除資料）都需要 PIN。
@@ -31,7 +37,9 @@ const SUPERVISOR_ROUTES = new Set(['analytics', 'history', 'team', 'research', '
 // 輸入錯誤 PIN 的限流「依來源分開算」：一個人亂猜只會鎖到他自己，不會讓正確的主管也登不進去（否則任何同學都能癱瘓主管登入）。
 // 來源以 Cloudflare 隧道帶來的 cf-connecting-ip 為準（外部無法偽造），沒有就用連線位址。
 const pinFails = new Map(); // 來源 → { n, until }
-const clientKey = (req) => String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || 'local');
+const clientKey = (req) => String(req.headers['cf-connecting-ip']
+  || (IS_PUBLIC && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())
+  || req.socket.remoteAddress || 'local');
 // 主管身分：請求帶 x-supervisor（主管 id）與 x-supervisor-pin。驗證邏輯在 lib/supervisors.js。
 function requireSupervisor(req) {
   const key = clientKey(req);
@@ -45,7 +53,7 @@ function requireSupervisor(req) {
   pinFails.set(key, rec);
   throw new engine.HttpError(401, '需要主管 PIN。');
 }
-if (TUNNEL_SUFFIX && !supervisors.authRequired()) console.warn('[警告] 已開放公開網址，但沒有設定 SUPERVISOR_PINS／SUPERVISOR_PIN：任何拿到網址的人都能進入主管功能。');
+if ((TUNNEL_SUFFIX || IS_PUBLIC) && !supervisors.authRequired()) console.warn('[警告] 已開放公開網址，但沒有設定 SUPERVISOR_PINS／SUPERVISOR_PIN：任何拿到網址的人都能進入主管功能。');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -240,9 +248,12 @@ const server = http.createServer(async (req, res) => {
     const hostHeader = String(req.headers.host || '').toLowerCase();
     const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
     const hostname = hostHeader.replace(/:\d+$/, '');
-    const isTunnelHost = Boolean(TUNNEL_SUFFIX) && /^[a-z0-9.-]+$/.test(hostname) && hostname.endsWith(`.${TUNNEL_SUFFIX}`);
-    if (!isLocalHost && !isTunnelHost) return send(res, 403, { error: '此原型限本機使用。' });
-    const okOrigin = !req.headers.origin || req.headers.origin === `http://${hostHeader}` || (isTunnelHost && req.headers.origin === `https://${hostHeader}`);
+    const validName = /^[a-z0-9.-]+$/.test(hostname);
+    const isTunnelHost = Boolean(TUNNEL_SUFFIX) && validName && hostname.endsWith(`.${TUNNEL_SUFFIX}`);
+    const isPublicHost = validName && (PUBLIC_HOSTS.includes(hostname) || (ON_RENDER && !PUBLIC_HOSTS.length && hostname.endsWith('.onrender.com')));
+    const remoteHost = isTunnelHost || isPublicHost;
+    if (!isLocalHost && !remoteHost) return send(res, 403, { error: '此原型限本機使用。' });
+    const okOrigin = !req.headers.origin || req.headers.origin === `http://${hostHeader}` || (remoteHost && req.headers.origin === `https://${hostHeader}`);
     if (!okOrigin) {
       return send(res, 403, { error: '請在本機 ShieldLab 頁面操作。' });
     }
@@ -266,7 +277,7 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
     const st = llm.status();
-    console.log(`銀行臨櫃防詐演練已啟動：http://localhost:${PORT}`);
+    console.log(`銀行臨櫃防詐演練已啟動：${PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}` : `http://localhost:${PORT}`}`);
     for (const msg of supervisors.startupNotes()) console.warn(msg);
     console.log(`目前模式：${st.label}`);
   });

@@ -280,8 +280,8 @@ const SECRETS = ['請客戶現在就把這三萬元匯出去', 'A_THIRD_PARTY', 
 
   const both = await startServer(3333, { ...env, ANTHROPIC_API_KEY: 'x' });
   try {
-    await test('同時設了 Bedrock 與 Anthropic：以 Bedrock 為準', async () => {
-      assert.equal((await both.status()).provider, 'bedrock');
+    await test('同時設了 Bedrock 與 Anthropic：以 Anthropic API key 為準', async () => {
+      assert.equal((await both.status()).provider, 'anthropic');
     });
   } finally { both.stop(); }
 

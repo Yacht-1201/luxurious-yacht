@@ -1,5 +1,6 @@
 # 修改紀錄
 
+HEAD
 ## 2026-12-03｜情境演練頁加入下拉選單、暫時隱藏台語
 
 - 演練畫面（有客戶圖片的那一頁）在客戶圖與壓力列下方新增設定列：題型（依官方分組列出所有案例）、客戶狀態、客戶語言，都是下拉選單。
@@ -15,6 +16,27 @@
 - 演練中壓力列有作答計時與「速度分約 +N」；結案頁、分享圖、儀表板都顯示速度分與作答時間。
 - 成效估算與班級週報的「重練前後」改用不含速度分的分數，避免重練時「知道答案所以比較快」被誤算成能力進步（效果頁免責說明已補一句）。
 - 示範資料補上合理的作答時間（每人有自己的節奏，重練較快）。
+
+## 2026-12-03｜可部署到 Render 產生公開連結
+
+- 伺服器偵測到 Render（`RENDER=true`）時改為對外監聽，並只放行 `RENDER_EXTERNAL_HOSTNAME`；其他主機可用 `HOST` 與 `PUBLIC_HOSTS` 設定。同源檢查、主管 PIN 限流依來源 IP 計算。本機預設行為不變（仍只限 127.0.0.1）。
+- README 新增「部署成公開連結（Render）」：網頁上設定金鑰與主管 PIN，不需終端機。
+
+## 2026-12-03｜AI 全部改走 Anthropic API key
+
+- 供應商順序改為 Anthropic API key 優先：只要設了 `ANTHROPIC_API_KEY`，語意辨識、客戶台詞、英文／台語翻譯都走 Claude，不再需要 AWS。Bedrock 程式保留，只在沒有金鑰時使用。
+- 五維 AI 評量與教材草稿改經 `llm.structured()`，可走 Anthropic；模型輸出包在 ```json 或前後有文字也能解析，格式不對時再要一次。設了金鑰時預設開啟，`SHIELDLAB_AI=0` 可關閉。評量模式新增 `llm`（組織能力頁顯示「AI 評量」）。
+- Anthropic 呼叫遇到 429、529、5xx 或逾時會等一下重試一次；金鑰錯誤顯示 `InvalidApiKey`。
+- 畫面：對話頁新增 AI 模式說明橫幅，每輪標示「AI 辨識・AI 生成台詞」，按鈕改為「以 AI 產出評量／生成草稿」。
+- `npm run check:live` 支援 Anthropic 模式。README、.env.example、DEMO 評審問答、DECISIONS、TASKS 同步更新。
+- 測試：新增 `test/anthropic.test.js`（2 項，假 Anthropic 伺服器），`test/bedrock.js` 的供應商優先順序測試改為 Anthropic 優先。
+
+## 2026-12-03｜交件前文件同步
+
+- README：案例數更正為 19 案（C01–C13、S01–S06），註明 A/B 已移到測試 fixtures；新增功能一覽、主管 PIN 設定、`BEDROCK_GENERATE_REPLY` 與 `check:live` 說明；更新資料與限制、目錄與新增案例範本。
+- PROJECT_STATUS：補上 12/3 擴充版現況與交件前待辦。
+- 刪除測試同步用的 `SYNC_TEST.md`。
+ 7b9647a3021f59ac62c84c5814dac0ed5742c009
 
 ## 2026-12-03｜卡住時的具體提示
 

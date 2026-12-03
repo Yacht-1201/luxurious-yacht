@@ -4,7 +4,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
   const detail = (text) => h('p', { class: 'muted small' }, text);
   const button = (label, action, className = 'btn') => h('button', { class: className, type: 'button', onclick: action }, label);
   const date = (time) => new Date(time).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'short' });
-  const modes = { mock: '規則演練', bedrock: 'Bedrock 語意辨識', llm: 'Anthropic 演練', mixed: '混合模式', 'no-dialogue': '無對話' };
+  const modes = { mock: '規則演練', bedrock: 'Bedrock 語意辨識', llm: 'AI 演練', mixed: '混合模式', 'no-dialogue': '無對話' };
   const draftStates = { pending: '待覆核', returned: '已退回', published: '已發布' };
   const panel = (title, ...elements) => h('section', { class: 'card learning-panel' }, h('h2', null, title), elements);
   const list = (items) => h('ul', { class: 'learning-list' }, items.map((item) => h('li', null, item)));
@@ -104,7 +104,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
     const groups = data.groups.map((group) => {
       const feedback = status();
       const rubricLabel = group.rubricVersion === '1.0' ? ' · 舊規準 v1.0' : '';
-      return panel(`${group.reportMode === 'rules' ? '規則評量' : 'Bedrock 評量'} · ${modes[group.simulationMode]}${rubricLabel}`,
+      return panel(`${{ rules: '規則評量', llm: 'AI 評量', bedrock: 'Bedrock 評量' }[group.reportMode] || group.reportMode} · ${modes[group.simulationMode]}${rubricLabel}`,
         h('div', { class: 'metric-strip' },
           [['已完成評量', group.count], ['納入均分', group.scored], ['待人工覆核', group.pending]].map(([label, value]) =>
             h('div', null, h('strong', null, value), h('span', null, label)))),
@@ -162,7 +162,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
         go(returnRoute);
       });
     }
-    return panel(draft.title, detail(`${draftStates[draft.status]} · 版本 ${draft.version} · 修訂 ${draft.revision} · ${draft.mode === 'bedrock' ? 'Bedrock 草稿' : '離線範本'} · ${draft.source_ref}`),
+    return panel(draft.title, detail(`${draftStates[draft.status]} · 版本 ${draft.version} · 修訂 ${draft.revision} · ${{ llm: 'AI 草稿', bedrock: 'Bedrock 草稿' }[draft.mode] || '離線範本'} · ${draft.source_ref}`),
       draft.sourceUrl && h('a', { href: draft.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, '開啟公開來源'),
       draft.status === 'published' ? draftFacts(draft) : [h('h3', null, '已知事實（摘要所述）'), list(draft.knownFacts)],
       detail('以下為教材設計與待驗證假設。請確認來源、匿名性及情境一致性。'),
@@ -195,7 +195,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
         (taskId || originId) && detail('草稿會連結來源案例。摘要未填時，以來源案例作為延伸練習的起點。'),
         h('div', { class: 'work-form' }, h('label', { class: 'work-field' }, '匿名事件摘要', summary),
           h('label', { class: 'work-field' }, '公開來源網址（選填）', source)),
-        h('div', { class: 'work-actions' }, button(aiEnabled ? '以 Bedrock 生成草稿' : '產生離線草稿', (event) => generate(false, event.currentTarget)),
+        h('div', { class: 'work-actions' }, button(aiEnabled ? '以 AI 生成草稿' : '產生離線草稿', (event) => generate(false, event.currentTarget)),
           aiEnabled && button('改用離線範本', (event) => generate(true, event.currentTarget), 'btn ghost dark')), feedback),
       drafts.length ? h('div', { class: 'learning-grid' }, drafts.map((draft) => draftEditor(draft, returnRoute))) : panel('尚無草稿', detail('建立草稿後可在這裡覆核。')),
       h('details', { class: 'learning-panel' }, h('summary', null, '本機示範資料'),
@@ -230,7 +230,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
     root.append(content);
     const path = `/sessions/${session.id}/coach`;
     let loaded = false;
-    const modelLabel = { rules: '離線規則評量', bedrock: 'Bedrock 評量' };
+    const modelLabel = { rules: '離線規則評量', llm: 'AI 評量', bedrock: 'Bedrock 評量' };
     const update = (report) => {
       content.replaceChildren();
       const feedback = status();
@@ -240,7 +240,7 @@ window.shieldLabViews = function ({ h, api, go, startCase }) {
         });
         content.append(detail('結案對話已儲存，可產出五維報告。'),
           h('div', { class: 'work-actions' },
-            button(aiEnabled ? '以 Bedrock 產出評量' : '產出規則評量', (event) => make(false, event.currentTarget)),
+            button(aiEnabled ? '以 AI 產出評量' : '產出規則評量', (event) => make(false, event.currentTarget)),
             aiEnabled && button('改用離線評量', (event) => make(true, event.currentTarget), 'btn ghost dark')), feedback);
         return;
       }
