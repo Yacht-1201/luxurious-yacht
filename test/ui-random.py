@@ -46,6 +46,14 @@ try:
         check("有「再抽一位」按鈕", page.locator("#opt-reroll").count() == 1)
         page.screenshot(path=f"{SHOTS}/2-chat.png")
         check("櫃台場景有畫出客戶與排隊的人", page.locator(".scene svg").count() == 1 and page.locator(".scene .qp").count() >= 1)
+        check("提示只列大方向，沒有現成問法按鈕", page.locator(".hint-item").count() >= 1 and page.locator(".hint-q").count() == 0)
+        check("剛開始：叫號 020、後方排隊 1 位", "020" in page.inner_text(".scene") and "1 位" in page.inner_text(".strip .qcell"))
+        page.evaluate("()=>{const o=Date.now.bind(Date);Date.now=()=>o()+100000}")  # 時間快轉 100 秒
+        page.wait_for_function("()=>document.querySelector('.strip .qcell b').textContent==='3 位'", timeout=5000)
+        check("過了 100 秒：叫號走到 023、排隊增加為 3 位（沒問任何問題）", "023" in page.inner_text(".scene") and "3 位" in page.inner_text(".strip .qcell") and len(page.query_selector_all(".strip .qcell .qdots i")) == 3)
+        page.evaluate("()=>{const o=Date.now.bind(Date);Date.now=()=>o()+400000}")  # 再快轉：排隊最多 8 位
+        page.wait_for_function("()=>document.querySelector('.strip .qcell b').textContent==='8 位'", timeout=5000)
+        check("排隊上限 8 位", "8 位" in page.inner_text(".strip .qcell"))
         check("心情標籤用新的耐心階段（平靜）", "客戶看起來：平靜" in page.inner_text(".mood-tag"))
         stages = page.evaluate("""() => ({
           ex: [100, 64, 39, 19].map((p) => Scene.expressionOf('calm', p)),
@@ -84,6 +92,7 @@ try:
         check("揭曉卡：年齡層、情緒、投入程度", all(w in rv for w in ["年齡層：", "當下情緒：", "對這件事的態度："]))
         txt = page.inner_text("#app")
         check("結果頁有理由評分區塊與你要審查的項目", ("理由" in txt) and "收款人身分" in txt and page.locator(".reason-box").count() >= 1)
+        check("結果頁說明耐心分（結案時客戶耐心）", "耐心分" in page.inner_text(".score-note") or "耐心分" in page.inner_text("body"))
         check("結果頁有「顧客心得」卡：口吻、三項星等、規則模擬標示、加分說明", page.locator(".customer-review").count() == 1 and "規則模擬（不是 AI）" in page.inner_text(".customer-review") and page.locator(".customer-review .cr-star").count() == 3 and "只評你的溝通方式" in page.inner_text(".customer-review"))
         page.screenshot(path=f"{SHOTS}/4-result.png", full_page=True)
         page.locator(".customer-review").screenshot(path=f"{SHOTS}/4b-review.png")

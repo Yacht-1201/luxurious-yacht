@@ -22,6 +22,7 @@
         "可以把手在臉前揮一下嗎？",
         "麻煩把身分證拿近鏡頭"
       ],
+      "patternsEn": ["(turn|move|tilt|shake|nod) your (head|face)", "(wave|move|put|hold|place) (your |a )?(hand|finger)s?.{0,25}(face|camera|front|screen)", "(hold|bring|show|put).{0,15}(id|identity|card|passport|license).{0,20}(camera|screen|closer|face|up)", "(blink|smile|look (left|right|up|down))", "(prove|confirm|verify).{0,20}(real|live|really you|actual|you are you)"],
       "patterns": [
         [
           "(請|麻煩|可以|能不能|能否|可否|幫我|煩請)",
@@ -39,6 +40,7 @@
         "能不能請你到分行臨櫃辦理？",
         "我們先回撥到你登記的號碼"
       ],
+      "patternsEn": ["(call|phone|ring|dial) you back", "(call|phone|ring|dial|contact).{0,25}(registered|on file|number we have|number (on|in)|the number)", "call ?back", "(come|visit|stop by|go) (in|to|into|by).{0,20}(branch|in person|bank|counter)", "(in person|at (the|a|our) branch|at the counter)"],
       "patterns": [
         "(回撥|回電|回個電話|回覆電話|打回去|撥回去)",
         "(用|透過|改用|照|依).{0,6}(留存|登記|預留|原本|約定|銀行).{0,4}(的)?(電話|號碼|手機).{0,10}(撥|打|聯絡|聯繫|確認|驗證|回)",
@@ -55,6 +57,7 @@
         "請問你留存的生日是哪一天？",
         "可以說一下你登記的聯絡資料嗎？"
       ],
+      "patternsEn": ["(which|what) branch", "(date of birth|birthday|birth date|when were you born)", "(registered|on file|we have).{0,20}(phone|number|address|contact|email|information)", "(phone|number|address|contact|email|information).{0,25}(registered|on file|we have|you registered)", "(last time|previous|earlier).{0,30}(branch|transaction|transfer|visit|handle|do)", "(security question|id number|home address|mother'?s)"],
       "patterns": [
         "(上次|之前|以前|曾經|最近一次).{0,6}(辦|來|開戶|辦理|交易|使用).{0,8}(分行|哪一間|哪裡|哪家|什麼時候|何時|哪天)",
         "(上次|之前|以前|曾經|最近一次).{0,8}(分行|哪一間|哪家|哪裡).{0,6}(辦|來|開戶|辦理|交易)",

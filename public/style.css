@@ -576,12 +576,8 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .nudge .nudge-ico { flex: none; }
 .hint-list { display: grid; gap: 8px; margin: 8px 0; }
 .hint-item { padding: 8px 10px; border-radius: 8px; background: #f3f6fb; border: 1px solid #d5deec; }
-.hint-ask { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 
 .hint-topic { font-size: 14px; color: var(--navy-3); }
-.hint-asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.hint-q { border: 1px solid #b9c7de; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer; color: var(--navy, #0f2b3d); }
-.hint-q:hover, .hint-q:focus-visible { background: #fff8e1; border-color: #e0b84a; outline: none; }
 
 .kpi-row.four { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 640px) { .kpi-row.four { grid-template-columns: 1fr 1fr; } }

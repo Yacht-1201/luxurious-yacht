@@ -20,11 +20,12 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
   const last = (s) => s.turns[s.turns.length - 1];
 
   try {
-    await test('問得太模糊：標示 clarify，附一個還沒問到的方向與一句問法', async () => {
+    await test('問得太模糊：標示 clarify，只附一個還沒問到的方向（不附現成問法）', async () => {
       const { id } = await begin('C01');
       const t = last(await ask(id, '怎麼了'));
       assert.equal(t.mode, 'clarify');
-      assert.ok(t.nudge && t.nudge.topic && t.nudge.ask, '要有提示');
+      assert.ok(t.nudge && t.nudge.topic, '要有提示');
+      assert.deepEqual(Object.keys(t.nudge), ['topic'], '提示只給方向，不給現成問法');
     });
     await test('問到案情之外：標示 fallback，連續卡住時換不同方向', async () => {
       const { id } = await begin('C01');
@@ -64,11 +65,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
           const specifics = [...String(clue.disclosure).matchAll(/「([^」]+)」|([0-9一二三四五六七八九十百千萬]{2,}[元萬期天日%])/g)].map((m) => m[1] || m[2]);
           for (const sp of specifics) assert.ok(!text.includes(sp), `${c.id} 提示洩漏案情細節「${sp}」`);
         }
-        assert.ok(hs.every((h) => Object.keys(h).sort().join() === 'ask,asks,topic'), '提示只能有 topic、ask、asks');
-        // 問法必須是通用意圖庫的範例句（各案相同、不是案情），不能是案例專屬的問句
-        const generic = new Set([...JSON.parse(require('node:fs').readFileSync(path.join(ROOT, 'data', 'intents.json'), 'utf8')), ...((() => { const f = path.join(ROOT, 'data', 'cases', `case-${c.id.toLowerCase()}.json`); return require('node:fs').existsSync(f) ? (JSON.parse(require('node:fs').readFileSync(f, 'utf8')).intents || []) : []; })())].flatMap((i) => i.examples || []));
-        for (const h of hs) for (const q of h.asks) assert.ok(generic.has(q), `${c.id} 提示問法不是通用範例：${q}`);
-        assert.ok(hs.every((h) => h.asks.length >= 1 && h.asks[0] === h.ask));
+        assert.ok(hs.every((h) => Object.keys(h).join() === 'topic'), '提示只能有 topic：只給大方向，不給現成問法');
       }
     });
     await test('結案後不再給提示', async () => {

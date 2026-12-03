@@ -51,10 +51,10 @@
   function stop() { if (synth) synth.cancel(); }
 
   // 語音輸入：onText(目前辨識到的整段文字, 是否已定稿)；onEnd(錯誤代碼或 null)
-  function listen({ onText, onEnd }) {
+  function listen({ lang, onText, onEnd }) {
     if (!canListen) return null;
     const rec = new SR();
-    rec.lang = 'zh-TW';
+    rec.lang = lang === 'en-US' ? 'en-US' : 'zh-TW';
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;

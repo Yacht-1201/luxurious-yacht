@@ -115,6 +115,7 @@
     mock: '規則模擬',
     'mock-fallback': '模型連線失敗，本輪改用規則模擬',
     guarded: '超出演練範圍',
+    language: '客戶聽不懂這句（語言不通），沒有辨識',
   };
 
   // 這一輪實際走了什麼：失敗時講清楚是哪一階段、為什麼，不要只說「改用規則模擬」
@@ -515,8 +516,10 @@
         extra: [
           t.gained.length ? h('div', { class: `gain${isNew ? ' new' : ''}` }, h('span', { class: 'muted' }, '本輪新取得：'),
             t.gained.map((g) => h('span', { class: `chip ${g.key ? 'key' : 'kind'}` }, `${g.key ? '★ ' : ''}${g.title}`))) : null,
+          t.mode === 'language' ? h('div', { class: 'nudge' }, h('span', { class: 'nudge-ico' }, '🌐'),
+            h('span', null, '這位客戶只聽得懂英文，沒聽懂你這句中文，所以什麼資訊都沒問到，還讓他更不耐煩。請改用英文提問。')) : null,
           t.nudge ? h('div', { class: 'nudge' }, h('span', { class: 'nudge-ico' }, '💡'),
-            h('span', null, t.mode === 'clarify' ? '這句話比較模糊，客戶不知道你要問什麼。' : '這句話問到的事，客戶沒辦法回答。', ' 還沒問到的方向：', h('b', null, t.nudge.topic), '。可以試著問：', h('q', null, t.nudge.ask))) : null,
+            h('span', null, t.mode === 'clarify' ? '這句話比較模糊，客戶不知道你要問什麼。' : '這句話問到的事，客戶沒辦法回答。', ' 還沒問到的方向：', h('b', null, t.nudge.topic), '。要怎麼問，由你決定。')) : null,
           withFork ? h('div', { class: 'turn-actions' },
             h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => onFork(t) }, '↩ 從這一輪重問')) : null,
         ],
@@ -524,9 +527,9 @@
     return frag;
   }
 
-  // 「不知道怎麼問？」：直接列出這個案例「還沒問到的方向」，每個方向附幾句可以直接用的問法（點一下放進輸入框）。
-  // 內容來自尚未取得的項目與各案通用的問法，不含案情事實；看提示不影響評分。
-  function hintBox(s, input) {
+  // 「不知道怎麼問？」：只列出這個案例「還沒問到的大方向」，不給現成問法——要問什麼、怎麼問，由櫃員自己想。
+  // 內容來自尚未取得的項目標題（疑問句，不含案情事實）與各案通用的方向；看提示不影響評分。
+  function hintBox(s) {
     const hints = s.hints;
     const stale = !Array.isArray(hints); // 伺服器是舊版（沒重啟）
     const SHOW = 3;
@@ -535,16 +538,14 @@
     function paint() {
       const list = all ? hints : hints.slice(0, SHOW);
       body.replaceChildren(...list.map((x, i) => h('div', { class: 'hint-item' },
-        h('div', { class: 'hint-topic' }, h('b', null, `${i + 1}. ${x.topic}`)),
-        h('div', { class: 'hint-asks' }, (x.asks && x.asks.length ? x.asks : [x.ask]).map((q) =>
-          h('button', { class: 'hint-q', type: 'button', title: '點一下放進輸入框', onclick: () => { input.value = q; input.focus(); } }, q))))),
+        h('div', { class: 'hint-topic' }, h('b', null, `${i + 1}. ${x.topic}`)))),
       hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null);
     }
     if (!stale) paint();
     return h('details', { class: 'hint-box', open: !stale && hints.length ? true : null },
       h('summary', null, '不知道怎麼問？看這些還沒問到的方向'),
       stale ? h('p', { class: 'banner mock' }, '提示需要新版伺服器：請在終端機按 Ctrl+C 後重新執行 npm start。')
-        : hints.length ? h('p', { class: 'muted small' }, '點下面任一句，會放進輸入框，你可以直接送出或改成自己的說法。每次只問一件事。')
+        : hints.length ? h('p', { class: 'muted small' }, '這只是大方向，不會給現成問法。請用自己的話問，每次只問一件事。')
           : h('p', { class: 'muted small' }, '這個案例的方向你都問過了，可以提交判斷了。'),
       body);
   }
@@ -571,7 +572,7 @@
 
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   // 分數算式：判斷＋徽章＋速度
-  const scoreFormula = (ev) => `判斷 ${ev.scoreBase} 分${ev.scoreReason ? ` ＋ 理由 ${ev.scoreReason}` : ''}${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}${ev.scoreSpeed ? ` ＋ 速度 ${ev.scoreSpeed}` : ''}${ev.scoreReview ? ` ＋ 顧客心得 ${ev.scoreReview}` : ''}`;
+  const scoreFormula = (ev) => `判斷 ${ev.scoreBase} 分${ev.scoreReason ? ` ＋ 理由 ${ev.scoreReason}` : ''}${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}${ev.scoreSpeed ? ` ＋ 速度 ${ev.scoreSpeed}` : ''}${ev.scorePatience ? ` ＋ 耐心 ${ev.scorePatience}` : ''}${ev.scoreReview ? ` ＋ 顧客心得 ${ev.scoreReview}` : ''}`;
   function speedNote(ev) {
     const sp = ev.speed;
     if (!sp || sp.seconds === null) return '這次沒有計時資料';
@@ -579,6 +580,14 @@
     if (sp.eligible) return `${t}，速度分 +${sp.bonus}（越快越高，最多 +${sp.max}）`;
     if (sp.reason === 'fewturns') return `${t}；至少問 ${sp.minTurns} 輪才計速度分`;
     return `${t}；處置要到位（穩健以上）才計速度分`;
+  }
+  function patienceNote(ev) {
+    const ps = ev.patienceScore;
+    if (!ps) return '';
+    const t = `結案時客戶耐心 ${ps.patience}%`;
+    if (ps.eligible) return `${t}，耐心分 +${ps.bonus}（問得精準、不繞圈子，耐心剩得越多越高，最多 +${ps.max}）`;
+    if (ps.reason === 'fewturns') return `${t}；至少問 ${ps.minTurns} 輪才計耐心分`;
+    return `${t}；處置要到位（穩健以上）才計耐心分`;
   }
   // 作答計時：只是畫面上的跳動時鐘，正式秒數以伺服器紀錄為準（不含系統回覆等待）
   let timerId = null;
@@ -605,8 +614,8 @@
   function stripEl(s) {
     const p = s.pressure || { patience: 100, queue: 1 };
     const level = p.patience < 35 ? 'bad' : p.patience < 60 ? 'warn' : '';
-    return h('div', { class: 'strip', title: '排隊與耐心是情境壓力，依你的問法與輪數變化，不代表案情。' },
-      h('div', { class: 'cell' }, h('span', { class: 'lab' }, '後方排隊'),
+    return h('div', { class: 'strip', title: '排隊與叫號依時間變化、耐心依你的問法變化，都是情境壓力，不代表案情；結案時剩下的耐心會換成耐心分（最多 +6）。' },
+      h('div', { class: 'cell qcell' }, h('span', { class: 'lab' }, '後方排隊'),
         h('span', { class: 'qdots', 'aria-hidden': 'true' }, Array.from({ length: p.queue }, () => h('i'))), h('b', null, `${p.queue} 位`)),
       h('div', { class: 'cell' }, h('span', { class: 'lab' }, '客戶耐心'),
         h('div', { class: `pbar ${level}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(p.patience), 'aria-label': '客戶耐心' },
@@ -706,7 +715,7 @@
     const incremental = lastChat.id === s.id && s.turns.length >= lastChat.turns && s.turns.length - lastChat.turns <= 1;
     const prevClues = incremental ? lastChat.clues : new Set();
     lastChat = { id: s.id, turns: s.turns.length, clues: new Set(s.obtained.map((c) => c.title)) };
-    const p = s.pressure || { mood: 'calm', moodLabel: '平靜', queue: 1, ticket: 21 };
+    const p = s.pressure || { mood: 'calm', moodLabel: '平靜', queue: 1, ticket: 20 };
     const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look };
     const expr = window.Scene.expressionOf(p.mood, p.patience);
     const scene = sceneEl(sceneOpts);
@@ -719,7 +728,7 @@
 
     const input = h('textarea', {
       id: 'q-input', maxlength: '200', rows: '2', 'aria-label': '你要問客戶的話',
-      placeholder: '請輸入你要問客戶的話…（Enter 送出，Shift+Enter 換行）',
+      placeholder: s.lang === 'en' ? '這位客戶只聽得懂英文，請用英文提問…（Enter 送出，Shift+Enter 換行）' : '請輸入你要問客戶的話…（Enter 送出，Shift+Enter 換行）',
     });
     const sendBtn = h('button', { class: 'btn accent', type: 'submit' }, '送出提問');
     const counter = h('span', { class: 'muted small' }, `已問 ${s.turns.length - inheritedCount(s)} 輪（可問到 ${s.maxTurns} 輪）`);
@@ -733,7 +742,7 @@
     let rec = null;
     const mic = speech.canListen ? h('button', {
       class: 'btn small ghost dark mic-btn', type: 'button', 'aria-pressed': 'false',
-      title: '用講的提問（辨識國語）。Chrome 會把聲音送到 Google 辨識；演練內容皆為虛構。',
+      title: `用講的提問（辨識${s.lang === 'en' ? '英文' : '國語'}）。Chrome 會把聲音送到 Google 辨識；演練內容皆為虛構。`,
     }, '🎤 用講的') : null;
     function stopMic() {
       const r = rec; rec = null;
@@ -748,6 +757,7 @@
         const base = input.value.trim();
         mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); mic.textContent = '⏺ 聆聽中…（再按一次停止）';
         rec = speech.listen({
+          lang: s.lang === 'en' ? 'en-US' : 'zh-TW',
           onText: (text) => { input.value = ((base ? `${base} ` : '') + text).slice(0, 200); },
           onEnd: (err) => {
             stopMic();
@@ -823,6 +833,24 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); }
     });
 
+    // 叫號與排隊依時間變：每秒用伺服器給的同一組參數算一次，有變才重畫場景與排隊欄
+    if (s.status === 'active' && s.timer && s.timer.flow) {
+      const F = s.timer.flow; const off = s.timer.now - Date.now();
+      let tickId = null;
+      const tickFlow = () => {
+        if (!scene.isConnected) { clearInterval(tickId); return; }
+        const sec = Math.max(0, (Date.now() + off - s.timer.startedAt) / 1000);
+        const ticket = F.ticketBase + Math.floor(sec / F.ticketEverySec);
+        const queue = Math.min(F.queueMax, 1 + Math.floor(sec / F.queueEverySec));
+        if (ticket === sceneOpts.ticket && queue === sceneOpts.queue) return;
+        sceneOpts.ticket = ticket; sceneOpts.queue = queue;
+        if (!document.getElementById('pending-q')) scene.innerHTML = sceneSvg(sceneOpts); // 客戶思考中不打斷「思考」畫面
+        const qc = document.querySelector('.strip .qcell');
+        if (qc) { qc.querySelector('.qdots').replaceChildren(...Array.from({ length: queue }, () => h('i'))); qc.querySelector('b').textContent = `${queue} 位`; }
+      };
+      tickId = setInterval(tickFlow, 1000);
+    }
+
     const chatCard = h('section', { class: 'card chat-card', 'aria-label': '與客戶對話' },
       h('div', { class: 'scene-wrap' }, scene, moodTag),
       stripEl(s),
@@ -830,7 +858,7 @@
       h('div', { class: 'chat-head' },
         h('strong', null, `${s.caseLabel}${s.branchOf ? '・重練分支' : ''}`),
         h('span', { class: 'muted small' }, s.random && s.appearance ? `${s.appearance.ageLabel}（${s.appearance.age}）· 客戶狀態 ${s.persona}` : `v${s.caseVersion} · 客戶狀態 ${s.persona}`),
-        s.lang !== 'zh' ? h('span', { class: 'chip kind' }, s.lang === 'en' ? 'English・附中文翻譯' : '台語・附中文翻譯，用字僅供參考') : null),
+        s.lang !== 'zh' ? h('span', { class: 'chip kind' }, s.lang === 'en' ? 'English・附中文翻譯・客戶聽不懂中文' : '台語・附中文翻譯，用字僅供參考') : null),
       s.introduction && h('p', { class: 'chat-context' }, s.introduction),
       log, form);
     // 這一輪是剛問完的新回覆，而且學員有開自動朗讀：念出來（台語沒有語音，不念）
@@ -1106,7 +1134,7 @@
         starsEl(ev.stars),
         h('div', { class: 'rank' }, ev.rank),
         h('div', { class: 'score' }, scoreNum, h('small', null, '分')),
-        h('div', { class: 'score-note' }, scoreFormula(ev)), h('div', { class: 'score-note' }, speedNote(ev))),
+        h('div', { class: 'score-note' }, scoreFormula(ev)), h('div', { class: 'score-note' }, speedNote(ev)), h('div', { class: 'score-note' }, patienceNote(ev))),
       h('div', null,
         h('h2', { style: 'margin:0 0 10px;color:#fff' }, `獲得徽章 ${ev.badges.length} 枚`),
         ev.badges.length ? h('div', { class: 'badge-row' }, ev.badges.map(badgeEl))

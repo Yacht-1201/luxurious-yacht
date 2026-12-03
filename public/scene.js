@@ -70,8 +70,7 @@
       return `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/>
         <path d="M-22 28 Q0 46 22 28 Q14 22 0 22 Q-14 22 -22 28Z" fill="${cloth}"/><path d="M-22 28 Q0 46 22 28" stroke="${dark}" stroke-width="3" fill="none"/>
         <path d="M-6 38 V52 M6 38 V52" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-        <path d="M-30 40 L-18 96" stroke="#222831" stroke-width="7" stroke-linecap="round"/>
-        <path d="M-24 28 Q0 54 24 28" stroke="#222831" stroke-width="3.5" fill="none"/><circle cx="-24" cy="28" r="5.5" fill="#222831"/><circle cx="24" cy="28" r="5.5" fill="#222831"/>`;
+        <path d="M-30 40 L-18 96" stroke="#222831" stroke-width="7" stroke-linecap="round"/>`;
     }
     if (band === 'senior') {
       return `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/>

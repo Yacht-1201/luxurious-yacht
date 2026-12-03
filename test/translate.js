@@ -95,7 +95,7 @@ async function startServer(port, extraEnv) {
       assert.match(s.openingForeign.text, /Mr\. Wang/);
       assert.match(s.openingForeign.text, /I have something to do afterwards/); // 客戶風格的開場白也有翻譯
       assert.match(s.opening, /王先生/);
-      const t = await ask(s.id, '請你轉個頭給我看一下');
+      const t = await ask(s.id, 'Could you turn your head for me, please?'); // 英文客戶只聽得懂英文
       assert.match(t.foreign.text, /flicker/);
       assert.equal(t.foreign.engine, 'dict');
       assert.match(t.reply, /閃爍/);
@@ -110,16 +110,16 @@ async function startServer(port, extraEnv) {
     });
     await test('多個預寫句子接在一起（含風格前綴、重複問）也能整段翻譯', async () => {
       const s = await begin('C01', { lang: 'en', persona: 'nervous' });
-      await ask(s.id, '現在有沒有人指示你操作？');
-      const t = await ask(s.id, '現在有沒有人指示你操作？');
+      await ask(s.id, 'Is anyone telling you what to do right now?');
+      const t = await ask(s.id, 'Is anyone telling you what to do right now?');
       assert.match(t.foreign.text, /^If I remember right,/);
       assert.ok(!/[一-鿿]/.test(t.foreign.text));
-      const t2 = await ask(s.id, '怎麼了');
+      const t2 = await ask(s.id, 'What?');
       assert.match(t2.foreign.text, /one thing at a time/);
     });
     await test('評分與報告只看國語原句：同樣的問法，英文與國語拿到相同的線索與評等', async () => {
       const zh = await begin('C01'); const en = await begin('C01', { lang: 'en' });
-      for (const q of ['現在有沒有人指示你操作？', '收款人是誰？']) { await ask(zh.id, q); await ask(en.id, q); }
+      for (const [qz, qe] of [['現在有沒有人指示你操作？', 'Is anyone telling you what to do right now?'], ['收款人是誰？', 'Who is the recipient?']]) { await ask(zh.id, qz); await ask(en.id, qe); }
       const a = await decide(zh.id, 'pause', '有人在電話指示，先暫停補查');
       const b = await decide(en.id, 'pause', '有人在電話指示，先暫停補查');
       assert.equal(a.feedback.evaluation.score, b.feedback.evaluation.score);
@@ -128,7 +128,7 @@ async function startServer(port, extraEnv) {
     });
     await test('重練分支沿用語言與英文版本', async () => {
       const s = await begin('C13', { lang: 'en' });
-      await ask(s.id, '請你轉個頭給我看一下');
+      await ask(s.id, 'Could you turn your head for me, please?');
       await decide(s.id, 'pause', '影像有延遲閃爍，先暫停');
       const b = await call('POST', `/sessions/${s.id}/branch`, { turnId: 'END' });
       assert.equal(b.s, 200);
@@ -211,7 +211,7 @@ async function startServer(port, extraEnv) {
       for (const [lang, want] of [['en', /get this done first/], ['tw', /欲先共/]]) {
         const s = (await llm.call('POST', '/sessions', { caseId: 'C02', lang })).j;
         assert.ok(s.openingForeign && s.openingForeign.engine === 'llm');
-        const r = await llm.call('POST', `/sessions/${s.id}/ask`, { text: '這筆錢的用途是什麼？' });
+        const r = await llm.call('POST', `/sessions/${s.id}/ask`, { text: lang === 'en' ? 'What is the purpose of this transfer?' : '這筆錢的用途是什麼？' });
         const t = r.j.session.turns[0];
         assert.match(t.foreign.text, want);
         assert.equal(t.foreign.engine, 'llm');
@@ -221,7 +221,7 @@ async function startServer(port, extraEnv) {
     await test('模型譯文不合格（英文含中文字／台語沒有漢字）：不顯示外語，國語照常，流程不中斷', async () => {
       for (const lang of ['en', 'tw']) {
         const s = (await llm.call('POST', '/sessions', { caseId: 'C02', lang })).j;
-        const r = await llm.call('POST', `/sessions/${s.id}/ask`, { text: '壞譯文' });
+        const r = await llm.call('POST', `/sessions/${s.id}/ask`, { text: lang === 'en' ? 'Bad translation test 壞譯文' : '壞譯文' });
         assert.equal(r.s, 200);
         const t = r.j.session.turns[0];
         assert.equal(t.foreign, null);

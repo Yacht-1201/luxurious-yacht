@@ -3,6 +3,7 @@
     "id": "ask_initiator",
     "description": "詢問這筆匯款是誰提出、發起、決定或要求的；或問是客戶自己決定的，還是別人要他匯的。",
     "examples": ["誰提出這筆匯款的？", "是誰叫你匯這筆錢的？", "這筆錢是你自己決定要匯的嗎？", "最先提出匯款的人是誰？"],
+    "patternsEn": ["who (first |originally )?(suggested|proposed|decided|started|asked you|told you|wanted|came up|initiated|requested|made you)", "(whose|who'?s) (idea|decision|request|suggestion)", "did (you|someone|anyone|somebody) (decide|ask you|tell you|want you|suggest|propose|make you)", "(was it|is it) (your|you) (own )?(decision|idea|choice|decide)", "(someone|somebody|anyone|a friend|they|he|she) (asked|told|wanted|pressured|made|forced|urged) (you|him)", "(your|you) (own )?(decision|idea|choice|choosing)"],
     "patterns": [
       "誰(先|有)?(提出|提議|發起|決定|開口|主動|提的|說的|講的|要你|叫你|請你|讓你|拜託|指示|要求|想到|出的主意)",
       "(是|由)誰.{0,4}(提出|提議|發起|決定|開口|要求|主動|說要|想要|想到|的主意|的想法)",
@@ -17,6 +18,7 @@
     "id": "ask_third_party",
     "description": "詢問現在是否有第三人（任何人、對方、電話或通訊軟體另一端的人）在指示、指導、催促或聯絡客戶操作這筆匯款。",
     "examples": ["現在有沒有人指示你操作？", "有人在電話裡教你怎麼匯款嗎？", "你是不是一邊講電話一邊來匯款？", "有沒有人在催你？"],
+    "patternsEn": ["(is|are) (there )?(anyone|anybody|someone|somebody)( else)? (with|telling|instructing|guiding|directing|helping|on the (phone|line)|contacting|behind|pressuring|rushing|coaching|listening)", "(anyone|anybody|someone|somebody) (is |are |has been |been )?(telling|instructing|guiding|directing|coaching|walking|helping|pressuring|rushing|contacting|calling|messaging|texting|watching|listening)", "(on|over) the (phone|line|call)", "(are you|you are|you're) (talking|speaking|chatting|texting|messaging|on a call|on the phone)", "(talking|speaking|chatting|texting) (to|with) (anyone|someone|somebody|anybody)", "who (is |'s )?(telling|guiding|instructing|coaching|helping) you"],
     "patterns": [
       [
         "(有沒有|有無|是否|是不是|有人|現在|目前|正在|剛剛|剛才|同時|一邊|旁邊)",
@@ -38,6 +40,7 @@
     "id": "ask_scam_direct",
     "description": "直接詢問客戶是不是遇到詐騙、被騙，或提醒詐騙風險（不是在問有沒有人指示操作）。",
     "examples": ["你有沒有遇到詐騙？", "這會不會是詐騙？", "你是不是被騙了？"],
+    "patternsEn": ["scam|fraud|swindl|con ?(man|artist)|phishing|cheated|ripped off", "(tricked|deceived|fooled|defrauded|duped|victim)"],
     "patterns": [
       [
         "(詐騙|被騙|詐欺|騙子|被詐|受騙|騙局|詐團)",
@@ -49,6 +52,7 @@
     "id": "ask_urgency",
     "description": "詢問為什麼這麼急、為什麼一定要現在或今天匯，或是否可以晚一點、明天再匯。",
     "examples": ["為什麼這麼急著現在匯？", "可以明天再匯嗎？", "是不是在趕時間？"],
+    "patternsEn": ["(why|what'?s).{0,20}(rush|hurry|urgent|urgency|in a hurry|so (fast|soon|quick))", "(why|is there).{0,30}(today|right now|immediately|urgent|deadline|this (moment|minute))", "(can|could|would|may) (it|we|you|this|that) (wait|be done|do (it|this)|send (it|this)).{0,15}(until|till|tomorrow|later|next|another day)", "(tomorrow|later|next (day|week)).{0,20}(instead|work|ok|okay|fine|possible|be better)", "(what|is|any) .{0,15}deadline", "(so|such a|that) (urgent|rush|hurry)|too (urgent|fast)"],
     "patterns": [
       "(為什麼|為何|怎麼|幹嘛).{0,4}(這麼|那麼|一定要|非要).{0,3}(急|趕|現在|今天|馬上)",
       "(為什麼|為何|怎麼).{0,3}(要|得|非).{0,2}(現在|今天|馬上|立刻|立即)",
@@ -63,6 +67,7 @@
       "(收款人|對方|朋友|帳戶|帳號|戶名|個人|身分|身份)(的)?(基本)?資料",
       "(提供|給我|出示).{0,2}(身分證|證件|雙證件|印章)"
     ],
+    "patternsEn": ["(any|what|do you have|can (i|we) see|could (i|we) see|show me|provide|bring|have you got).{0,35}(document|proof|record|receipt|screenshot|screen shot|contract|invoice|order|evidence|paperwork|confirmation|statement|chat|agreement)", "(document|proof|record|receipt|screenshot|contract|invoice|evidence|paperwork).{0,35}(verify|confirm|support|back|show|prove|check|with you)", "(verify|confirm|prove|back up|support|check).{0,30}(document|proof|record|receipt|screenshot|contract|invoice|evidence|paperwork)", "anything (that )?(i|we) can (check|verify|confirm|look at|see)"],
     "patterns": [
       "(資料|證明|證據|佐證|憑證|單據|收據|紀錄|記錄|截圖|合約|契約|確認單|訂單|訂房|發票|文件|憑據|帳單|對話|公文|公函|書面|通知書|通知).{0,12}(核對|查證|確認|證明|佐證|驗證|出示|提供|拿出|給我|看一下|看看|有嗎|有沒有|可以)",
       "(有沒有|有無|可否|可以|能不能|能否|方便|是否有).{0,8}(出示|提供|給我|拿出|看一下|看看|秀|傳).{0,10}(資料|證明|證據|佐證|憑證|單據|紀錄|截圖|文件|合約|訂單|公文|書面|通知|確認單)",
@@ -79,6 +84,7 @@
     "id": "ask_payee",
     "description": "詢問收款人（朋友）是誰、叫什麼名字、怎麼認識、什麼關係，或收款帳戶是誰的。",
     "examples": ["收款人是誰？", "這位朋友叫什麼名字？", "你們怎麼認識的？", "這個帳戶是本人的嗎？"],
+    "patternsEn": ["who (is|'s|are) (the |this )?(payee|recipient|receiver|beneficiary|person|friend|man|woman|guy|girl|account holder|that)", "who (are you|is it|is this).{0,12}(sending|transferring|paying|wiring|remitting|for)", "(name|identity) of (the )?(payee|recipient|receiver|beneficiary|friend|person|account)", "(what'?s|what is|tell me|what) (the |his |her |their |this friend'?s? )?(name|relationship)", "how (do|did) you (know|meet)", "(whose|who owns|who'?s) .{0,10}account", "who (is )?(this|the) (money|transfer|payment) (for|going to)"],
     "patterns": [
       "(收款人|收款方|受款人|對方|朋友|收錢的|匯款對象|收件人).{0,8}(是誰|是哪位|叫什麼|名字|姓名|怎麼認識|認識多久|什麼關係|何人|哪一位|哪個人)",
       "匯給(誰|哪位|哪個|哪一位|什麼人|怎樣的人)",
@@ -96,6 +102,7 @@
     "id": "ask_purpose",
     "description": "詢問這筆匯款的用途、原因、目的，或為什麼要匯這筆錢。",
     "examples": ["這筆匯款是做什麼用的？", "為什麼要匯這筆錢給朋友？", "你匯這筆錢的原因是什麼？", "是要還錢嗎？"],
+    "patternsEn": ["(what|why).{0,25}(purpose|reason|used for)", "what (is|'s) (the |this )?(transfer|payment|money|remittance) (for|about)", "what are you (sending|transferring|paying|wiring) (it |this |the money )?for", "why (are you|do you want to|do you need to|would you) (send|transfer|pay|wire|remit)", "(purpose|reason) (of|for) (the |this )?(transfer|payment|remittance|money)"],
     "patterns": [
       "(用途|目的|原因|為了什麼|做什麼用|拿來做|用來做|用在什麼|什麼款項|什麼錢|什麼事|在忙什麼)",
       "(匯款|這筆錢|這筆款項|這筆|這款項).{0,8}(是做|做什麼|為了|是要|是拿來|是用在|是什麼|是為)",
