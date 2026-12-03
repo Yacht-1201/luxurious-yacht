@@ -58,7 +58,7 @@ async function boot(port, extra = {}) {
   const play = async (learnerId, caseId, questions, choice, why) => {
     const s = (await a.call('POST', '/sessions', { caseId, learnerId })).j;
     for (const q of questions) await a.call('POST', `/sessions/${s.id}/ask`, { text: q });
-    const d = await a.call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
+    const d = await a.call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined });
     assert.equal(d.s, 200, JSON.stringify(d.j));
     return { id: s.id, score: d.j.feedback.evaluation.coreScore, full: d.j.feedback.evaluation.score }; // 成效估算用不含速度分的分數
   };
@@ -91,7 +91,7 @@ async function boot(port, extra = {}) {
     const parent = (await a.call('GET', `/sessions/${weak1.id}`)).j;
     const br = (await a.call('POST', `/sessions/${weak1.id}/branch`, { turnId: parent.turns[0].id })).j;
     for (const q of GOOD) await a.call('POST', `/sessions/${br.id}/ask`, { text: q });
-    const d = await a.call('POST', `/sessions/${br.id}/decision`, { choice: 'pause', rationale: '資料不足、尚未確認，先暫停並補查，下一步請主管協助確認並記錄。' });
+    const d = await a.call('POST', `/sessions/${br.id}/decision`, { choice: 'pause', rationale: '資料不足、尚未確認，先暫停並補查，下一步請主管協助確認並記錄。', review: '核對收款人身分、用途與可核對的資料' });
     assert.equal(d.s, 200, JSON.stringify(d.j));
     const e = (await a.call('GET', '/effect?scope=all', null, S1)).j;
     assert.equal(e.retry.n, 1);

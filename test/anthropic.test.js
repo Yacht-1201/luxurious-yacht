@@ -29,6 +29,8 @@ function fakeAnthropic(port) {
       if (system.includes('語意分類器')) {
         // 假裝模型聽得懂換句話說：「轉給誰」＝問收款人
         text = /轉給誰|收款/.test(user) ? '{"intents":["ask_payee"],"vague":false}' : '{"intents":[],"vague":false}';
+      } else if (system.includes('顧客心得')) {
+        text = '{"understood":4,"respected":4,"safe":4,"comment":"行員講得很清楚，我聽得懂，也沒有被趕。","quotes":[{"turn":1,"why":"問得清楚"}],"gaming":false}';
       } else if (system.includes('你在扮演')) {
         text = '帳號是對方傳給我的，我其實沒見過他本人。';
       } else if (system.includes('評閱助理')) {
@@ -86,9 +88,14 @@ test('只設 ANTHROPIC_API_KEY：辨識、台詞、AI 評量、草稿全部走 A
   assert.equal(fake.calls.filter((c) => c.body.system.includes('語意分類器')).length, 2, '529 後重試一次');
 
   // AI 評量：模型回傳包在 ```json 裡也要能解析
-  await call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '收款帳號來源不明，先暫停並協助查證。' });
+  await call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '收款帳號來源不明，先暫停並協助查證。', review: '收款人身分與帳號來源' });
   const { report } = await call('POST', `/sessions/${s.id}/coach`, {});
   assert.equal(report.mode, 'llm');
+  // 顧客心得：結案時走同一把 Anthropic 金鑰，並標示來源
+  const fb = await call('GET', `/sessions/${s.id}/feedback`);
+  assert.equal(fb.customerReview.source, 'anthropic');
+  assert.ok(fb.customerReview.bonus >= 0 && fb.customerReview.bonus <= 5);
+  assert.ok(fake.calls.some((c) => c.body.system.includes('顧客心得')), '結案時多一次顧客心得呼叫');
   assert.ok(report.dimensions.every((d) => d.evidence[0]?.quote === QUESTION.slice(0, 6)));
   const org = await call('GET', '/analytics');
   assert.ok(org.groups.some((g) => g.reportMode === 'llm'));
@@ -110,6 +117,6 @@ test('SHIELDLAB_AI=0：有 API key 但關閉 AI 評量，改用規則評量', as
   assert.equal((await call('GET', '/status')).shieldlabAI, false);
   const s = await call('POST', '/sessions', { caseId: 'C01', persona: 'calm' });
   await call('POST', `/sessions/${s.id}/ask`, { text: QUESTION });
-  await call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '收款帳號來源不明，先暫停並協助查證。' });
+  await call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '收款帳號來源不明，先暫停並協助查證。', review: '收款人身分與帳號來源' });
   assert.equal((await call('POST', `/sessions/${s.id}/coach`, {})).report.mode, 'rules');
 });

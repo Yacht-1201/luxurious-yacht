@@ -2,6 +2,8 @@
 # 產生 v2 擴充劇本（data/cases/case-cNN.json）。全部是虛構的訓練情境：
 # 只描述「客戶（被騙者／一般民眾）會怎麼說」與櫃員可觀察到的風險訊號，
 # 不含詐騙話術、不含教人規避銀行查證的方法。
+# 警告（2026-12-03）：處置規則已改為 continue／pause／police，case-c01..c13.json 已直接遷移；
+# 本產生器仍是舊格式（supervisor），重新執行會把新規則蓋回舊的。請勿再執行，直接改 JSON。
 # 用法：python3 scripts/gen-cases.py   （在專案資料夾執行；重啟伺服器即載入）
 import json, os
 

@@ -1,0 +1,105 @@
+"""隨機模式與新處置步驟的瀏覽器驗收（規則模擬，不連網）。用法：python3 test/ui-random.py"""
+import json, os, shutil, subprocess, tempfile, time, urllib.request
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 3311
+SHOTS = os.environ.get("SHOTS", "/tmp/shots-random"); os.makedirs(SHOTS, exist_ok=True)
+env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "AWS_", "BEDROCK_", "SHIELDLAB_"))}
+env.update(FORCE_MOCK="1", PORT=str(PORT), SESSIONS_FILE=os.path.join(tempfile.gettempdir(), f"uir-{time.time()}.json"))
+srv = subprocess.Popen(["node", "server.js"], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True); srv.stdout.readline()
+URL = f"http://localhost:{PORT}/"
+n = {"ok": 0}
+def check(name, cond):
+    print(("  ✓ " if cond else "  ✗ ") + name)
+    if not cond: raise AssertionError(name)
+    n["ok"] += 1
+def post(path, body):
+    r = urllib.request.Request(f"{URL}api{path}", data=json.dumps(body).encode(), headers={"content-type": "application/json"}, method="POST")
+    return json.load(urllib.request.urlopen(r))
+def ask(page, text, count):
+    page.locator("#q-input").fill(text); page.locator("#q-input").press("Enter")
+    expect(page.locator(".msg.customer")).to_have_count(count); expect(page.locator("#q-input")).to_be_enabled()
+
+try:
+    me = post("/learners", {"name": "小明", "group": ""})
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium"), args=["--no-sandbox"])
+        page = b.new_context(viewport={"width": 1280, "height": 900}, locale="zh-TW").new_page()
+        errors = []
+        page.on("dialog", lambda d: d.accept())
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+        page.goto(URL); page.evaluate("(me)=>localStorage.setItem('drill.learner', JSON.stringify(me))", me); page.goto(URL + "#/"); page.reload()
+
+        print("\n[首頁]")
+        page.wait_for_selector("#random-start")
+        check("首頁有隨機客戶卡，說明可能是正常客戶", "可能被騙，也可能完全正常" in page.inner_text("#random-start"))
+        page.screenshot(path=f"{SHOTS}/1-home.png")
+
+        print("\n[隨機演練中]")
+        page.click("#random-start"); page.wait_for_selector(".drill-opts")
+        head = page.inner_text(".chat-head")
+        check("對話頂欄只顯示年齡層與客戶狀態", ("年輕人" in head or "中年人" in head or "長者" in head) and "隨機客戶" in page.inner_text("body"))
+        check("案例標題不外洩（沒有案例編號）", "C0" not in head and "C1" not in head)
+        check("題型下拉有「隨機客戶」且被選取", page.locator("#opt-case").input_value() == "RANDOM")
+        check("有「再抽一位」按鈕", page.locator("#opt-reroll").count() == 1)
+        page.screenshot(path=f"{SHOTS}/2-chat.png")
+        check("櫃台場景有畫出客戶與排隊的人", page.locator(".scene svg").count() == 1 and page.locator(".scene .qp").count() >= 1)
+        check("心情標籤用新的耐心階段（平靜）", "客戶看起來：平靜" in page.inner_text(".mood-tag"))
+        stages = page.evaluate("""() => ({
+          ex: [100, 64, 39, 19].map((p) => Scene.expressionOf('calm', p)),
+          conf: Scene.expressionOf('confused', 80), confLow: Scene.expressionOf('confused', 10), imp: Scene.expressionOf('impatient', 90),
+          svgs: new Set([100, 64, 39, 19].map((p) => Scene.svg({ mood: 'calm', queue: 3, ticket: 21, patience: p, look: { band: 'senior', gender: 'f', seed: 3 } }))).size,
+          looks: new Set(['youth', 'middle', 'senior'].flatMap((b) => ['m', 'f'].map((g) => Scene.svg({ mood: 'calm', queue: 1, ticket: 21, patience: 100, look: { band: b, gender: g, seed: 5 } })))).size })""")
+        check("耐心 100／64／39／19 依序是 平靜→不安→不耐煩→快發火", stages["ex"] == ["calm", "uneasy", "irritated", "furious"] and stages["conf"] == "confused" and stages["confLow"] == "furious" and stages["imp"] == "irritated")
+        check("四個耐心階段畫面各不相同；三個年齡層×兩種性別畫出六種不同的人", stages["svgs"] == 4 and stages["looks"] == 6)
+        ask(page, "請問您好，這筆錢是做什麼用的呢？", 2)
+        ask(page, "請問現在有沒有人在指示您怎麼操作這筆匯款？聽得懂嗎？", 3)
+
+        print("\n[處置表單]")
+        check("三個選項：確認放款／待審查／請警方協助", all(page.get_by_role("radio", name=x).count() == 1 for x in ["確認放款", "待審查", "請警方協助"]))
+        check("原本的「請主管處理」「繼續核對」已移除", "請主管處理" not in page.inner_text("body") and "等主管" not in page.inner_text("body"))
+        check("一開始看不到「要審查什麼」欄位", not page.locator("#review").is_visible())
+        page.get_by_role("radio", name="待審查").check()
+        check("選待審查：出現必填的審查欄位", page.locator("#review").is_visible())
+        page.locator("#rationale").fill("客戶說法前後不一致。")
+        page.get_by_role("button", name="提交判斷並結案").click()
+        check("待審查沒寫審查項目：擋下並提示", "要寫下你打算審查什麼" in page.inner_text("form .form-err, .form-err"))
+        page.get_by_role("radio", name="請警方協助").check()
+        check("改選警方：審查欄位收起，理由標籤改為必填的報請原因", (not page.locator("#review").is_visible()) and "報請警方的原因（必填）" in page.locator("form", has=page.locator("#rationale")).inner_text())
+        page.screenshot(path=f"{SHOTS}/3-form-police.png")
+        page.get_by_role("radio", name="待審查").check()
+        page.locator("#review").fill("收款人身分、款項用途與可核對的文件")
+        page.get_by_role("button", name="提交判斷並結案").click()
+        try: page.wait_for_selector("#reveal-btn", timeout=8000)
+        except Exception:
+            page.screenshot(path=f"{SHOTS}/err.png"); print("ERR TEXT:", page.inner_text(".form-err"), errors); raise
+        stage = page.inner_text("#app")
+        check("結案頁顯示你要審查的項目；揭曉前仍看不到設定", "要審查：「收款人身分" in stage and "深信不疑" not in stage and "投入程度" not in stage)
+
+        print("\n[揭曉]")
+        page.click("#reveal-btn"); page.wait_for_selector(".random-reveal"); time.sleep(1.5)
+        rv = page.inner_text(".random-reveal")
+        check("揭曉卡：年齡層、情緒、投入程度", all(w in rv for w in ["年齡層：", "當下情緒：", "對這件事的態度："]))
+        txt = page.inner_text("#app")
+        check("結果頁有理由評分區塊與你要審查的項目", ("理由" in txt) and "收款人身分" in txt and page.locator(".reason-box").count() >= 1)
+        check("結果頁有「顧客心得」卡：口吻、三項星等、規則模擬標示、加分說明", page.locator(".customer-review").count() == 1 and "規則模擬（不是 AI）" in page.inner_text(".customer-review") and page.locator(".customer-review .cr-star").count() == 3 and "只評你的溝通方式" in page.inner_text(".customer-review"))
+        page.screenshot(path=f"{SHOTS}/4-result.png", full_page=True)
+        page.locator(".customer-review").screenshot(path=f"{SHOTS}/4b-review.png")
+
+        print("\n[換一位／換題型]")
+        page.click("#random-start") if page.locator("#random-start").count() else page.goto(URL + "#/")
+        page.wait_for_selector("#random-start"); page.click("#random-start"); page.wait_for_selector("#opt-reroll")
+        ask(page, "收款人是誰？", 2)
+        page.click("#opt-reroll"); expect(page.locator(".msg.customer")).to_have_count(1)
+        check("再抽一位：對話重新開始、仍是隨機客戶", page.locator("#opt-case").input_value() == "RANDOM")
+        page.locator("#opt-case").select_option("C01"); page.wait_for_selector(".chat-head")
+        expect(page.locator("#opt-reroll")).to_have_count(0)
+        check("改選一般題型後：沒有再抽按鈕，頂欄顯示案例資訊", "C01" in page.inner_text(".chat-head") or "v1" in page.inner_text(".chat-head"))
+        check("沒有主控台錯誤", not errors)
+        if errors: print(errors)
+        b.close()
+    print(f"\n全部通過：{n['ok']} 項")
+finally:
+    srv.kill()

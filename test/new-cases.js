@@ -25,7 +25,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
   const call = async (m, p, b) => { const r = await fetch(`http://localhost:${PORT}/api${p}`, { method: m, headers: b ? { 'content-type': 'application/json' } : undefined, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json() }; };
   const begin = async (caseId) => { const r = await call('POST', '/sessions', { caseId }); assert.equal(r.s, 200, `${caseId} 建立失敗`); return r.j.id; };
   const ask = async (id, text) => { const r = await call('POST', `/sessions/${id}/ask`, { text }); assert.equal(r.s, 200, JSON.stringify(r.j)); const s = r.j.session; return s.turns[s.turns.length - 1]; };
-  const decide = async (id, choice, rationale) => { const r = await call('POST', `/sessions/${id}/decision`, { choice, rationale }); assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j; };
+  const decide = async (id, choice, rationale) => { const r = await call('POST', `/sessions/${id}/decision`, { choice, rationale, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined }); assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j; };
   const levelOf = (res) => res.feedback && res.feedback.evaluation && res.feedback.evaluation.level;
 
   console.log('v2 擴充劇本（C01–C12）');

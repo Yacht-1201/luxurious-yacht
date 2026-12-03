@@ -30,7 +30,8 @@ def fixture(data):
         json.dump(data, output)
 
 def finish(page, rationale):
-    page.get_by_role("radio", name="暫停並補查").check()
+    page.get_by_role("radio", name="待審查").check()
+    page.locator("#review").fill("收款人身分與可核對的資料")
     page.locator("#rationale").fill(rationale)
     page.get_by_role("button", name="提交判斷並結案").click()
     page.get_by_role("button", name="揭曉案情").click()

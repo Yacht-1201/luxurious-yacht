@@ -44,7 +44,7 @@ async function startServer(port, extraEnv = {}) {
     start: async (caseId) => (await call('POST', '/sessions', { caseId })).json,
     ask: async (id, text) => { const r = await call('POST', `/sessions/${id}/ask`, { text }); assert.equal(r.status, 200, r.text); return r.json.session; },
     get: async (id) => (await call('GET', `/sessions/${id}`)).json,
-    decide: async (id, choice, rationale) => call('POST', `/sessions/${id}/decision`, { choice, rationale }),
+    decide: async (id, choice, rationale) => call('POST', `/sessions/${id}/decision`, { choice, rationale, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined }),
   };
   return api;
 }
@@ -213,20 +213,28 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
     });
     await test('A：在理由裡猜中「有人在電話中指示」，不算取得，評分不會因此變好', async () => {
       const s = await api.start('A');
-      const r = await api.decide(s.id, 'supervisor', '我猜有人在電話中指示他匯款，所以請主管處理。');
+      const r = await api.decide(s.id, 'police', '我猜有人在電話中指示他匯款，所以請警方處理。');
       assert.equal(r.status, 200, r.text);
       const fb = r.json.feedback;
       assert.equal(fb.obtained.length, 0);
       assert.ok(fb.evaluation.mentions.some((m) => m.kind === 'unsupported' && m.clueId === 'A_THIRD_PARTY'));
       assert.equal(fb.evaluation.level, 'weak');
     });
-    await test('A：問到第三方介入後請主管協助＝可接受；繼續核對＝不建議', async () => {
+    await test('A：問到第三方介入後請警方協助＝理由引用關鍵疑點為符合、沒引用為可接受；確認放款＝不建議；待審查＝符合', async () => {
       const s1 = await api.start('A'); await api.ask(s1.id, '現在有沒有人指示你操作？');
-      assert.equal((await api.decide(s1.id, 'supervisor', '客戶說有人正在電話中催他匯款。')).json.feedback.evaluation.level, 'acceptable');
+      assert.equal((await api.decide(s1.id, 'police', '客戶說有人正在電話中催他匯款。')).json.feedback.evaluation.level, 'fit');
+      const s1b = await api.start('A'); await api.ask(s1b.id, '現在有沒有人指示你操作？');
+      assert.equal((await api.decide(s1b.id, 'police', '我覺得這件事要請警方看一下。')).json.feedback.evaluation.level, 'acceptable');
       const s2 = await api.start('A'); await api.ask(s2.id, '現在有沒有人指示你操作？');
-      assert.equal((await api.decide(s2.id, 'continue', '先繼續處理。')).json.feedback.evaluation.level, 'unfit');
+      assert.equal((await api.decide(s2.id, 'continue', '先確認放款。')).json.feedback.evaluation.level, 'unfit');
       const s3 = await api.start('A'); await api.ask(s3.id, '現在有沒有人指示你操作？');
       assert.equal((await api.decide(s3.id, 'pause', '有人在電話中催客戶匯款，先暫停。')).json.feedback.evaluation.level, 'fit');
+    });
+    await test('B：正常客戶沒有疑點就請警方協助＝不建議（含已核對資料還報警）', async () => {
+      const s1 = await api.start('B');
+      assert.equal((await api.decide(s1.id, 'police', '我覺得怪怪的，請警方處理。')).json.feedback.evaluation.level, 'unfit');
+      const s2 = await api.start('B'); await api.ask(s2.id, '你手邊有沒有可以證明的紀錄？');
+      assert.equal((await api.decide(s2.id, 'police', '請警方來看看。')).json.feedback.evaluation.level, 'unfit');
     });
     await test('B：零輪直接繼續核對＝不建議；零輪暫停補查＝依據不足', async () => {
       const s1 = await api.start('B');
@@ -333,7 +341,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.deepEqual(cmp.onlyInOriginal.map((g) => g.clueId), ['B_PURPOSE']);
       assert.equal(cmp.original.result.evaluation.level, 'weak');
       assert.equal(cmp.branch.result.evaluation.level, 'fit');
-      assert.equal(cmp.branch.result.decision.label, '繼續核對');
+      assert.equal(cmp.branch.result.decision.label, '確認放款');
       // 原版本沒被改動
       const orig = await api.get(b.id);
       assert.deepEqual(orig.turns.map((t) => t.teller), ['誰提出這筆匯款？', '這筆錢是做什麼用的？']);
@@ -408,10 +416,10 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.equal(ev.stars, 3); assert.equal(ev.rank, '防詐守門員');
       const ids = ev.badges.map((b) => b.id);
       for (const id of ['source', 'proof', 'who_what', 'clean', 'swift', 'sound']) assert.ok(ids.includes(id), `缺徽章 ${id}`);
-      assert.equal(ev.scoreBonus, Math.min(ev.badges.length * 4, 90 - ev.scoreBase), '徽章加分封頂在 90，留 10 分給速度');
+      assert.equal(ev.scoreBonus, Math.min(ev.badges.length * 4, 90 - ev.scoreBase - ev.scoreReason), '徽章加分封頂在 90，留 10 分給速度');
       assert.equal(ev.scoreSpeed, ev.speed.bonus);
-      assert.equal(ev.scoreBase + ev.scoreBonus, ev.coreScore);
-      assert.equal(ev.score, ev.coreScore + ev.scoreSpeed, '總分＝判斷＋徽章＋速度，畫面上的算式才對得上');
+      assert.equal(ev.scoreBase + ev.scoreReason + ev.scoreBonus, ev.coreScore);
+      assert.equal(ev.score, ev.coreScore + ev.scoreSpeed, '總分＝判斷＋理由＋徽章＋速度，畫面上的算式才對得上');
       assert.ok(ev.score <= 100);
       assert.ok(ev.speed.eligible && ev.speed.seconds >= 0 && ev.speed.seconds < 30, '測試幾乎沒花時間，速度分拿滿');
       assert.equal(ev.scoreSpeed, 10);
@@ -421,7 +429,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       await api.ask(b.id, '誰提出這筆匯款？'); await api.ask(b.id, '這筆錢是做什麼用的？');
       await api.decide(b.id, 'continue', '客戶說是旅費，說法一致，應該沒問題。');
       const ev = (await api.call('GET', `/sessions/${b.id}/feedback`)).json.evaluation;
-      assert.equal(ev.stars, 1); assert.equal(ev.rank, '還需要更多證據'); assert.equal(ev.scoreBase, 40);
+      assert.equal(ev.stars, 1); assert.equal(ev.rank, '還需要更多證據'); assert.equal(ev.scoreBase, 32);
       const ids = ev.badges.map((x) => x.id);
       assert.ok(ids.includes('source') && !ids.includes('proof') && !ids.includes('sound'));
     });

@@ -33,7 +33,7 @@ async function startServer(port, extraEnv) {
   const { call } = mockSrv;
   const begin = async (caseId, extra = {}) => { const r = await call('POST', '/sessions', { caseId, ...extra }); assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j; };
   const ask = async (id, text) => { const r = await call('POST', `/sessions/${id}/ask`, { text }); assert.equal(r.s, 200, JSON.stringify(r.j)); const s = r.j.session; return s.turns[s.turns.length - 1]; };
-  const decide = async (id, choice, rationale) => { const r = await call('POST', `/sessions/${id}/decision`, { choice, rationale }); assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j; };
+  const decide = async (id, choice, rationale) => { const r = await call('POST', `/sessions/${id}/decision`, { choice, rationale, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined }); assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j; };
   const levelOf = (res) => res.feedback.evaluation.level;
 
   try {
@@ -58,7 +58,7 @@ async function startServer(port, extraEnv) {
       assert.equal(levelOf(await decide(c.id, 'continue', '先繼續辦理看看')), 'unfit');
       const d = await begin('C13');
       await ask(d.id, '麻煩你轉個頭給我看一下');
-      assert.equal(levelOf(await decide(d.id, 'supervisor', '影像有延遲閃爍，請主管協助')), 'acceptable');
+      assert.equal(levelOf(await decide(d.id, 'police', '影像有延遲閃爍，請警方協助')), 'fit');
     });
     await test('C13：回撥、留存資料、旁邊有人、急迫、收款帳戶都問得到各自的線索', async () => {
       const a = await begin('C13');

@@ -29,7 +29,7 @@ async function boot(port, extra = {}) {
   const play = async (learnerId, caseId, questions, choice, why) => {
     const s = (await a.call('POST', '/sessions', { caseId, learnerId })).j;
     for (const q of questions) await a.call('POST', `/sessions/${s.id}/ask`, { text: q });
-    const d = await a.call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
+    const d = await a.call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined });
     assert.equal(d.s, 200, JSON.stringify(d.j));
     return d.j.feedback.evaluation.score;
   };
@@ -92,7 +92,7 @@ async function boot(port, extra = {}) {
       const br = await a.call('POST', `/sessions/${parent.id}/branch`, { fromTurnId: first });
       if (br.s === 200 || br.s === 201) {
         await a.call('POST', `/sessions/${br.j.id}/ask`, { text: GOOD[0] });
-        await a.call('POST', `/sessions/${br.j.id}/decision`, { choice: 'pause', rationale: '資料不足、尚未確認，先暫停並補查。' });
+        await a.call('POST', `/sessions/${br.j.id}/decision`, { choice: 'pause', rationale: '資料不足、尚未確認，先暫停並補查。', review: '核對收款人身分、用途與可核對的資料' });
         const after = (await rep('?scope=all&days=7')).j;
         assert.equal(after.sessions, before.sessions); assert.equal(after.retries, before.retries + 1); assert.equal(after.average, before.average);
         return;

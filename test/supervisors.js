@@ -92,7 +92,7 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
   await test('分班後的成績歸屬不變：學員的練習只計在他名下，統計只算選到的那一班', async () => {
     const s = (await a.call('POST', '/sessions', { caseId: 'C01', learnerId: amy.id })).j;
     await a.call('POST', `/sessions/${s.id}/ask`, { text: '現在有沒有人指示你操作？' });
-    assert.equal((await a.call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '資料不足，先暫停補查' })).s, 200);
+    assert.equal((await a.call('POST', `/sessions/${s.id}/decision`, { choice: 'pause', rationale: '資料不足，先暫停補查', review: '核對收款人身分、用途與可核對的資料' })).s, 200);
     const mine = (await a.call('GET', '/team?scope=mine', null, as('s2', '2222'))).j;
     assert.equal(mine.team.count, 1);
     assert.equal((await a.call('GET', '/team?scope=mine', null, as('s4', '4444'))).j.team.count, 0, '賴伯恩的班沒有這筆');

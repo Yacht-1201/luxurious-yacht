@@ -1,0 +1,179 @@
+// 櫃台場景（純裝飾的 SVG）：客戶外觀依年齡層／性別換人，表情依「耐心值」分階段變化，後方排隊的人也跟著不耐煩。
+// 表情只看櫃員怎麼問（耐心、模糊、重複），不依案情，所以不會洩漏任何未揭露的事。
+// 輸入只有固定模板、數字與白名單字串，沒有任何使用者輸入。
+(function () {
+  const SKIN = ['#f0c4a0', '#e8b48c', '#d99f78', '#f5d0b0'];
+  const HAIR = ['#2b2a33', '#3a2a22', '#5a3b2a', '#1f2430'];
+  const CLOTH = {
+    youth: ['#e0644f', '#3c8d6e', '#6a5acd', '#d9942a'],
+    middle: ['#2f7aa1', '#46536b', '#7a5c8a', '#3f7f6e'],
+    senior: ['#8a6a4f', '#6f7f5a', '#7a4f5a', '#4f6a7a'],
+  };
+  const QUEUE_COLORS = ['#8fa6b6', '#b3a08f', '#86a99b', '#ab98b8', '#a2b296', '#bf9f92'];
+  const pick = (arr, seed, shift) => arr[Math.floor(seed / shift) % arr.length];
+
+  // ── 表情：calm 平靜 → uneasy 有點不安 → irritated 不耐煩 → furious 快要發火；confused／thinking 是情境表情
+  const EYE = (y = -3) => `<g class="blink"><circle cx="-9" cy="${y}" r="2.8" fill="#1b2a35"/><circle cx="9" cy="${y}" r="2.8" fill="#1b2a35"/></g>`;
+  const BROW = 'stroke="#2b2a33" stroke-width="2" fill="none" stroke-linecap="round"';
+  const MOUTH = 'stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"';
+  const FACES = {
+    calm: `${EYE()}<path d="M-14 -11 Q-9 -14 -4 -11 M4 -11 Q9 -14 14 -11" ${BROW}/><path d="M-7 11 Q0 17 7 11" ${MOUTH}/>`,
+    uneasy: `${EYE()}<path d="M-14 -10 Q-9 -14 -4 -12 M4 -12 Q9 -14 14 -10" ${BROW}/><path d="M-6 13 Q0 11 6 13" ${MOUTH}/>
+      <path d="M24 -14 q-4 7 0 10 q4 -3 0 -10z" fill="#6ec6ff" opacity=".85"/>`,
+    irritated: `${EYE(-2)}<path d="M-15 -14 L-4 -9 M15 -14 L4 -9" stroke="#2b2a33" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M-8 16 Q0 10 8 16" ${MOUTH}/><path d="M30 -16 q-6 9 0 13 q6 -4 0 -13z" fill="#6ec6ff"/>
+      <circle cx="-17" cy="6" r="5" fill="#e0684f" opacity=".28"/><circle cx="17" cy="6" r="5" fill="#e0684f" opacity=".28"/>`,
+    furious: `<g><path d="M-14 -3 L-5 -1 M14 -3 L5 -1" stroke="#1b2a35" stroke-width="3" stroke-linecap="round"/></g>
+      <path d="M-16 -15 L-4 -8 M16 -15 L4 -8" stroke="#2b2a33" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M-8 17 Q0 8 8 17 Q0 14 -8 17Z" fill="#7a2a22" stroke="#7a2a22" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="-17" cy="6" r="6" fill="#e0402f" opacity=".42"/><circle cx="17" cy="6" r="6" fill="#e0402f" opacity=".42"/>
+      <g class="floaty"><path d="M26 -34 l6 6 M32 -34 l-6 6 M34 -30 h-9" stroke="#d63a2a" stroke-width="3" stroke-linecap="round"/></g>
+      <g class="steam"><circle cx="-20" cy="-34" r="4" fill="#fff" opacity=".8"/><circle cx="-27" cy="-43" r="5" fill="#fff" opacity=".6"/></g>`,
+    confused: `${EYE()}<path d="M-14 -15 Q-9 -19 -4 -14 M4 -9 L14 -11" ${BROW}/><path d="M-7 13 Q-3 10 1 13 Q5 16 8 12" ${MOUTH}/>
+      <text class="floaty" x="30" y="-34" font-size="28" font-weight="800" fill="#e0a21a" font-family="sans-serif">?</text>`,
+    thinking: `${EYE(-6)}<path d="M-14 -13 Q-9 -16 -4 -13 M4 -13 Q9 -16 14 -13" ${BROW}/><path d="M-6 13 H6" stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <g><circle class="dot" cx="34" cy="-30" r="3" fill="#5d6f7b"/><circle class="dot" cx="43" cy="-38" r="4" fill="#5d6f7b"/><circle class="dot" cx="55" cy="-48" r="6" fill="#5d6f7b"/></g>`,
+  };
+  const LABEL = { calm: '平靜', uneasy: '有點不安', irritated: '不耐煩', furious: '快要發火', confused: '有點困惑', thinking: '思考中' };
+
+  function expressionOf(mood, patience) {
+    const p = Number.isFinite(Number(patience)) ? Number(patience) : 100;
+    if (mood === 'thinking') return mood;
+    if (mood === 'confused' && p >= 40) return mood; // 耐心已經很低時，生氣比困惑明顯
+    if (p < 20) return 'furious';
+    if (p < 40 || mood === 'impatient') return 'irritated';
+    if (p < 65) return 'uneasy';
+    return 'calm';
+  }
+
+  // ── 客戶本人：年齡層（頭髮、服裝、配件）× 性別 × 種子（膚色、髮色、衣服顏色）
+  function hairSvg(band, g, color) {
+    const cap = (c) => `<path d="M-27 -3 Q-30 -34 0 -34 Q30 -34 27 -3 Q22 -19 0 -19 Q-22 -19 -27 -3Z" fill="${c}"/>`;
+    if (band === 'youth') {
+      return g === 'f'
+        ? `${cap(color)}<path d="M25 -12 Q46 -8 40 24 Q36 8 24 2Z" fill="${color}"/><circle cx="27" cy="-10" r="4" fill="#e0644f"/>`
+        : `<path d="M-27 -3 Q-32 -37 0 -37 Q32 -37 27 -3 Q24 -18 9 -22 Q1 -13 -9 -21 Q-23 -17 -27 -3Z" fill="${color}"/>`;
+    }
+    if (band === 'senior') {
+      const gray = '#cfd4d9';
+      return g === 'f'
+        ? `${cap(gray)}<circle cx="0" cy="-37" r="9" fill="${gray}"/>`
+        : `<path d="M-27 -3 Q-29 -20 -13 -27 Q0 -21 13 -27 Q29 -20 27 -3 Q23 -12 0 -12 Q-23 -12 -27 -3Z" fill="${gray}"/>`;
+    }
+    return g === 'f'
+      ? `${cap(color)}<path d="M-27 -3 Q-35 20 -24 30 L-19 6Z M27 -3 Q35 20 24 30 L19 6Z" fill="${color}"/>`
+      : cap(color);
+  }
+  function bodySvg(band, g, cloth) {
+    const dark = '#00000026';
+    if (band === 'youth') {
+      return `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/>
+        <path d="M-22 28 Q0 46 22 28 Q14 22 0 22 Q-14 22 -22 28Z" fill="${cloth}"/><path d="M-22 28 Q0 46 22 28" stroke="${dark}" stroke-width="3" fill="none"/>
+        <path d="M-6 38 V52 M6 38 V52" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <path d="M-30 40 L-18 96" stroke="#222831" stroke-width="7" stroke-linecap="round"/>
+        <path d="M-24 28 Q0 54 24 28" stroke="#222831" stroke-width="3.5" fill="none"/><circle cx="-24" cy="28" r="5.5" fill="#222831"/><circle cx="24" cy="28" r="5.5" fill="#222831"/>`;
+    }
+    if (band === 'senior') {
+      return `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/>
+        <path d="M-11 28 L0 42 L11 28 L0 96 Z" fill="#f2efe6"/><path d="M0 42 V96" stroke="${dark}" stroke-width="2"/>
+        <circle cx="-4" cy="56" r="2.2" fill="#f2efe6"/><circle cx="-4" cy="70" r="2.2" fill="#f2efe6"/><circle cx="-4" cy="84" r="2.2" fill="#f2efe6"/>
+        <path d="M62 96 L68 50 Q69 38 59 40" stroke="#6b4b2a" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+    }
+    return g === 'f'
+      ? `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/><path d="M-14 28 L0 50 L14 28Z" fill="#f2efe6"/>
+        <path d="M30 34 L-30 96" stroke="#7a5a3a" stroke-width="5" stroke-linecap="round"/><rect x="-46" y="78" width="26" height="18" rx="4" fill="#8a6644"/>`
+      : `<path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="${cloth}"/>
+        <path d="M-11 28 L0 42 L11 28" fill="#fff"/><path d="M0 42 L-4 54 L0 82 L4 54Z" fill="#a8362f"/>`;
+  }
+  function personSvg(look, expr, patience) {
+    const L = look || { band: 'middle', gender: 'm', seed: 7, child: false };
+    const band = ['youth', 'middle', 'senior'].includes(L.band) ? L.band : 'middle';
+    const g = L.gender === 'f' ? 'f' : 'm';
+    const seed = Math.abs(Number(L.seed) || 0);
+    const skin = pick(SKIN, seed, 3);
+    const hair = pick(HAIR, seed, 7);
+    const cloth = pick(CLOTH[band], seed, 11);
+    const glasses = band === 'senior' || (band === 'middle' && seed % 3 === 0) || (band === 'youth' && seed % 5 === 0);
+    const wrinkles = band === 'senior' ? `<path d="M-14 -17 q14 -4 28 0 M-18 3 l-4 2 M18 3 l4 2" stroke="#00000030" stroke-width="1.4" fill="none" stroke-linecap="round"/>` : '';
+    const specs = glasses ? `<g stroke="#3b3b44" stroke-width="1.8" fill="#ffffff22"><circle cx="-9" cy="-3" r="7"/><circle cx="9" cy="-3" r="7"/><path d="M-2 -3 H2"/></g>` : '';
+    const phones = band === 'youth' && seed % 2 === 0 ? `<path d="M-28 -4 Q0 -48 28 -4" stroke="#222831" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="-33" y="-8" width="9" height="15" rx="4" fill="#222831"/><rect x="24" y="-8" width="9" height="15" rx="4" fill="#222831"/>` : '';
+    const child = L.child ? `<g transform="translate(-74 22)"><path d="M-14 40 Q-14 8 0 8 Q14 8 14 40Z" fill="#e9a23b"/><circle r="11" cy="-2" fill="${skin}"/><path d="M-11 -4 Q-10 -15 0 -15 Q10 -15 11 -4 Q5 -9 0 -9 Q-5 -9 -11 -4Z" fill="#2b2a33"/><circle cx="-4" cy="-2" r="1.6" fill="#1b2a35"/><circle cx="4" cy="-2" r="1.6" fill="#1b2a35"/><path d="M-3 4 Q0 6 3 4" stroke="#8a4b3a" stroke-width="1.4" fill="none"/></g>` : '';
+    const cls = expr === 'furious' ? 'shake' : expr === 'irritated' ? 'fidget' : '';
+    return `<g transform="translate(450 96)">${child}<g class="breathe"><g class="${cls}">
+      ${bodySvg(band, g, cloth)}
+      <rect x="-8" y="18" width="16" height="14" fill="${skin}"/>
+      <circle cx="-26" cy="2" r="4.5" fill="${skin}"/><circle cx="26" cy="2" r="4.5" fill="${skin}"/>
+      <circle r="26" fill="${skin}"/>
+      ${hairSvg(band, g, hair)}${phones}${wrinkles}
+      ${FACES[expr] || FACES.calm}${specs}
+    </g></g></g>`;
+  }
+
+  // ── 後方排隊：人越多越擠；耐心降低時，排隊的人會看手錶、嘆氣、抱怨，最後有人開始發火
+  const QUEUE_LINES = { 1: '…', 2: '還要多久？', 3: '到底好了沒！' };
+  function queueSvg(queue, patience) {
+    const n = Math.max(0, Math.min(8, Number(queue) || 0));
+    const p = Number.isFinite(Number(patience)) ? Number(patience) : 100;
+    const level = p < 20 ? 3 : p < 40 ? 2 : p < 65 ? 1 : 0;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const x = 76 + i * 30;
+      const c = QUEUE_COLORS[i % QUEUE_COLORS.length];
+      const tall = [0, 5, -3][i % 3];
+      const hair = HAIR[(i * 3 + 1) % HAIR.length];
+      const hat = i % 4 === 1 ? `<path d="M-10 ${-44 + tall} Q0 ${-54 + tall} 10 ${-44 + tall}Z" fill="#4b5d6b"/>` : '';
+      const headHair = i % 4 === 1 ? '' : `<path d="M-9 ${-39 + tall} Q0 ${-50 + tall} 9 ${-39 + tall} Q0 ${-43 + tall} -9 ${-39 + tall}Z" fill="${hair}"/>`;
+      const phone = level === 0 && i % 3 === 0 ? `<rect x="-3" y="-20" width="7" height="11" rx="1.5" fill="#26313a"/>` : '';
+      const arms = level >= 2 && i % 2 === 0 ? `<path d="M-11 -12 Q0 -4 11 -13" stroke="#00000040" stroke-width="3" fill="none" stroke-linecap="round"/>` : '';
+      const watch = level >= 1 && i % 3 === 1 ? `<path d="M10 -14 l5 -8" stroke="#00000040" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="-24" r="3.2" fill="#fff" stroke="#0e2a3d" stroke-width="1.4"/>` : '';
+      const sweat = level >= 2 && i % 3 === 2 ? `<path d="M11 ${-46 + tall} q-3 5 0 7 q3 -2 0 -7z" fill="#6ec6ff"/>` : '';
+      const anger = level === 3 && i % 3 === 0 ? `<g class="floaty"><path d="M9 ${-56 + tall} l5 5 M14 ${-56 + tall} l-5 5" stroke="#d63a2a" stroke-width="2.6" stroke-linecap="round"/></g>` : '';
+      out.push(`<g class="qp" style="animation-delay:${(i * 0.37).toFixed(2)}s" transform="translate(${x} 130)"><circle cy="${-38 + tall}" r="9" fill="${c}"/>${headHair}${hat}<path d="M-12 2 Q-12 ${-26 + tall} 0 ${-26 + tall} Q12 ${-26 + tall} 12 2 Z" fill="${c}"/>${phone}${arms}${watch}${sweat}${anger}</g>`);
+    }
+    // 最靠近櫃台的人（最後一位）抱怨一句；情緒最高點時隊伍最前方也有人
+    let bubble = '';
+    if (n > 0 && level > 0) {
+      const text = QUEUE_LINES[level];
+      const w = text.length * 13 + 16;
+      const bx = Math.min(76 + (n - 1) * 30, 300);
+      bubble = `<g transform="translate(${bx} 70)"><g class="qbubble"><rect x="${-w / 2}" y="-15" width="${w}" height="22" rx="9" fill="#fff" stroke="${level === 3 ? '#d63a2a' : '#8fa6b6'}" stroke-width="1.6"/><path d="M-4 7 L0 14 L5 7Z" fill="#fff" stroke="${level === 3 ? '#d63a2a' : '#8fa6b6'}" stroke-width="1.6" stroke-linejoin="round"/><rect x="-6" y="5" width="12" height="3" fill="#fff"/><text y="1" text-anchor="middle" font-size="12" font-weight="700" fill="${level === 3 ? '#b03a2e' : '#4d6070'}" font-family="sans-serif">${text}</text></g></g>`;
+    }
+    return { people: out.join(''), bubble, level };
+  }
+
+  function svg({ mood = 'calm', queue = 1, ticket = 21, patience = 100, look = null }) {
+    const expr = expressionOf(mood, patience);
+    const q = queueSvg(queue, patience);
+    const no = String(Math.max(0, Number(ticket) || 0)).padStart(3, '0');
+    const span = Math.max(Math.min(8, queue), 3);
+    return `<svg viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3edf3"/><stop offset="1" stop-color="#c5d6e1"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".38"/><stop offset="1" stop-color="#ffffff" stop-opacity=".05"/></linearGradient>
+  </defs>
+  <rect width="640" height="200" fill="url(#wall)"/>
+  <rect y="128" width="640" height="72" fill="#b4c5d1"/>
+  <rect y="126" width="640" height="3" fill="#a3b5c2"/>
+  <rect x="36" y="22" width="104" height="28" rx="6" fill="#ffffff" opacity=".85"/>
+  <text x="88" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#17415c" font-family="sans-serif">臨櫃服務</text>
+  <rect x="246" y="12" width="100" height="40" rx="7" fill="#0e2a3d"/>
+  <text x="296" y="26" text-anchor="middle" font-size="10" fill="#a9c0cf" font-family="sans-serif">叫號</text>
+  <text x="296" y="46" text-anchor="middle" font-size="20" font-weight="800" fill="#f5a524" font-family="monospace">${no}</text>
+  <circle cx="590" cy="40" r="20" fill="#fff" stroke="#0e2a3d" stroke-width="3"/>
+  <path d="M590 40 V28 M590 40 L${q.level >= 2 ? '584 50' : '598 44'}" stroke="#0e2a3d" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="52" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/><rect x="${76 + span * 30 + 6}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/>
+  <path d="M54 96 Q${(54 + 76 + span * 30 + 8) / 2} 110 ${78 + span * 30 + 6} 96" stroke="#c0503f" stroke-width="3" fill="none"/>
+  ${q.people}
+  ${personSvg(look, expr, patience)}
+  <rect x="330" y="30" width="236" height="112" fill="url(#glass)"/>
+  <path d="M350 142 L398 30 M392 142 L432 30" stroke="#fff" stroke-opacity=".28" stroke-width="10"/>
+  <rect y="140" width="640" height="60" fill="#0e2a3d"/>
+  <rect y="140" width="640" height="6" fill="#235a7d"/>
+  <rect x="500" y="130" width="52" height="10" rx="2" fill="#f4f7f9"/><rect x="506" y="124" width="46" height="8" rx="2" fill="#dfe8ee"/>
+  <rect x="300" y="156" width="100" height="26" rx="5" fill="#f5a524"/>
+  <text x="350" y="174" text-anchor="middle" font-size="13" font-weight="700" fill="#3b2600" font-family="sans-serif">櫃員（你）</text>
+  ${q.bubble}
+</svg>`;
+  }
+  window.Scene = { svg, expressionOf, label: (expr) => LABEL[expr] || LABEL.calm, LABEL };
+})();

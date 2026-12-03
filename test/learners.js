@@ -27,7 +27,7 @@ async function boot(port, extra = {}) {
   const play = async (learnerId, caseId, choice, why, questions = ['現在有沒有人指示你操作？']) => {
     const s = (await call('POST', '/sessions', { caseId, learnerId })).j;
     for (const q of questions) await call('POST', `/sessions/${s.id}/ask`, { text: q });
-    const d = await call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
+    const d = await call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined });
     assert.equal(d.s, 200, JSON.stringify(d.j));
     return s.id;
   };
@@ -97,7 +97,7 @@ async function boot(port, extra = {}) {
   await test('重練分支繼承學員、只計次數不計入平均', async () => {
     const b = (await call('POST', `/sessions/${ids[0]}/branch`, { turnId: 'END' })).j;
     await call('POST', `/sessions/${b.id}/ask`, { text: '這筆匯款是做什麼用的？' });
-    const d = await call('POST', `/sessions/${b.id}/decision`, { choice: 'pause', rationale: '先暫停並補查確認用途' });
+    const d = await call('POST', `/sessions/${b.id}/decision`, { choice: 'pause', rationale: '先暫停並補查確認用途', review: '核對收款人身分、用途與可核對的資料' });
     assert.equal(d.s, 200, JSON.stringify(d.j));
     const a = (await call('GET', `/learners/${amy.id}/summary`)).j;
     assert.equal(a.count, 2, '重練不計入正式次數');

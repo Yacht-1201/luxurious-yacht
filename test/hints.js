@@ -74,7 +74,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
     await test('結案後不再給提示', async () => {
       const { id } = await begin('C01');
       await ask(id, '收款人是誰？');
-      const r = await call('POST', `/sessions/${id}/decision`, { choice: 'pause', rationale: '客戶自述有人指示，先暫停並請主管確認，資料尚未核對。' });
+      const r = await call('POST', `/sessions/${id}/decision`, { choice: 'pause', rationale: '客戶自述有人指示，先暫停並請主管確認，資料尚未核對。', review: '核對收款人身分、用途與可核對的資料' });
       assert.equal(r.s, 200, JSON.stringify(r.j));
       const full = (await call('GET', `/sessions/${id}`)).j;
       assert.deepEqual((full.session || full).hints, []);

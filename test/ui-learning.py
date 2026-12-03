@@ -59,6 +59,8 @@ def ask(page, question, count):
 
 def finish(page, choice, rationale):
     page.get_by_role("radio", name=choice).check()
+    if choice == "待審查":
+        page.locator("#review").fill("收款人身分、款項用途與可核對的資料")
     page.locator("#rationale").fill(rationale)
     page.get_by_role("button", name="提交判斷並結案").click()
     reveal(page)
@@ -135,7 +137,7 @@ def full_loop(page, shots):
     if shots:
         capture(page, "simulation")
     normal_url = page.url
-    finish(page, "繼續核對", CLEAN_RATIONALE)
+    finish(page, "確認放款", CLEAN_RATIONALE)
     expect(page.locator(".summary.fit")).to_contain_text("符合本情境參考處置")
     expect(dimension(page, "查證與安全")).to_contain_text("有什麼資料可以核對？")
     expect(dimension(page, "查證與安全")).to_contain_text("改進建議")
@@ -208,7 +210,7 @@ def full_loop(page, shots):
     expect(page.locator(".chat-head")).to_contain_text("v1")
     layout(page)
     ask(page, "可以說明這次要辦理什麼用途嗎？", 2)
-    finish(page, "暫停並補查", UNCERTAIN_RATIONALE)
+    finish(page, "待審查", UNCERTAIN_RATIONALE)
     navigate(page, "組織能力")
     stats(page, 2, 2, 0)
     expect(lineage.get_by_role("link", name="已完成評量")).to_have_attribute("href", re.compile(r"^#/s/"))
@@ -242,7 +244,7 @@ def additional_cases(page, original_score):
     expect(page.locator("#chat-log")).to_contain_text("電話")
     ask(page, "有什麼資料可以核對？", 3)
     ask(page, "我會協助聯繫官方客服查證。", 4)
-    finish(page, "暫停並補查", "有第三方指示，資料不足，先暫停並向官方客服查證。")
+    finish(page, "待審查", "有第三方指示，資料不足，先暫停並向官方客服查證。")
     expect(page.locator(".summary.fit")).to_contain_text("符合本情境參考處置")
     expect(dimension(page, "查證與安全")).to_contain_text("官方客服")
     capture(page, "risk-case")
@@ -251,13 +253,13 @@ def additional_cases(page, original_score):
     ask(page, "可以說明這次要辦理什麼用途嗎？", 2)
     ask(page, "有什麼資料可以核對？", 3)
     expect(page.locator("#chat-log")).to_contain_text("來源尚未確認")
-    finish(page, "暫停並補查", UNCERTAIN_RATIONALE)
+    finish(page, "待審查", UNCERTAIN_RATIONALE)
     expect(page.locator(".summary.fit")).to_contain_text("符合本情境參考處置")
     expect(dimension(page, "比例原則")).to_contain_text("第 3 級")
     capture(page, "uncertain-case")
 
     open_case(page, "家庭支出安排")
-    finish(page, "暫停並補查", "直接選擇暫停並補查。")
+    finish(page, "待審查", "直接選擇暫停並補查。")
     assert score(page) == 0 < original_score
     expect(page.locator(".summary.weak")).to_contain_text("依據不足")
     expect(page.get_by_text("待人工覆核", exact=False)).to_be_visible()

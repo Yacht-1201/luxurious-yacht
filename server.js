@@ -162,7 +162,14 @@ async function api(req, res, url) {
 
   if (parts[0] === 'sessions') {
     if (method === 'POST' && parts.length === 1) {
-      const { caseId, persona, taskId, learnerId, lang } = await readBody(req);
+      const { caseId, persona, taskId, learnerId, lang, random: wantRandom } = await readBody(req);
+      if (wantRandom === true || caseId === 'RANDOM') {
+        if (taskId) throw new engine.HttpError(400, '教材任務不能用隨機模式。');
+        if (learnerId != null && !store.learners().some((l) => l.id === learnerId)) throw new engine.HttpError(404, '找不到這位學員，請重新輸入姓名。');
+        const createdRandom = engine.createRandom({ persona: persona || 'random', learnerId: learnerId || null, lang: lang || 'zh' });
+        await engine.translateOpening(createdRandom);
+        return send(res, 200, engine.publicSession(createdRandom));
+      }
       if (taskId) {
         const task = learning.taskFor(taskId);
         if (!task || task.caseId !== caseId) throw new engine.HttpError(409, '案例已變更，請從再練習任務開啟。');
@@ -190,8 +197,9 @@ async function api(req, res, url) {
       return send(res, 200, { turnId: turn.id, session: engine.publicSession(s) });
     }
     if (method === 'POST' && parts[2] === 'decision' && parts.length === 3) {
-      const { choice, rationale } = await readBody(req);
-      engine.submitDecision(s, choice, rationale);
+      const { choice, rationale, review } = await readBody(req);
+      engine.submitDecision(s, choice, rationale, review);
+      await engine.ensureReview(s);
       if (!coach.aiEnabled() && !s.coach) await coach.generate(s, true);
       return send(res, 200, { session: engine.publicSession(s), feedback: engine.buildFeedback(s) });
     }

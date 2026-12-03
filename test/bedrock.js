@@ -58,7 +58,7 @@ async function startServer(port, extraEnv = {}) {
     start: async (caseId) => (await call('POST', '/sessions', { caseId })).json,
     ask: async (id, text) => { const r = await call('POST', `/sessions/${id}/ask`, { text }); assert.equal(r.status, 200, r.text); return r.json.session; },
     get: async (id) => (await call('GET', `/sessions/${id}`)).json,
-    decide: (id, choice, rationale) => call('POST', `/sessions/${id}/decision`, { choice, rationale }),
+    decide: (id, choice, rationale) => call('POST', `/sessions/${id}/decision`, { choice, rationale, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined }),
     control: (obj) => fs.writeFileSync(files.control, JSON.stringify(obj)),
     entries: () => (fs.existsSync(files.log) ? fs.readFileSync(files.log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []),
     calls: () => api.entries().filter((e) => e.kind === 'call'),
@@ -235,12 +235,13 @@ const SECRETS = ['請客戶現在就把這三萬元匯出去', 'A_THIRD_PARTY', 
         const t = fin.turns.find((x) => x.id === o.quote.turnId);
         assert.equal(o.quote.teller, t.teller); assert.equal(o.quote.customer, t.reply);
       }
-      assert.equal(api.calls().length - before, 3, '結案不應再呼叫 Bedrock');
+      assert.equal(api.calls().length - before, 4, '結案只多 1 次呼叫（顧客心得）；模型回的不是合格 JSON 時改用規則版，結案照常完成');
+      assert.ok(fb.customerReview, '一定有顧客心得（AI 失敗時是規則版）');
       const br = (await api.call('POST', `/sessions/${s.id}/branch`, { turnId: 'T3' })).json;
       assert.deepEqual(ids(br).sort(), ['A_NO_DOCS', 'A_PURPOSE']);
-      assert.equal(api.calls().length - before, 3, '建立分支不應呼叫 Bedrock');
+      assert.equal(api.calls().length - before, 4, '建立分支不應呼叫 Bedrock');
       await api.ask(br.id, '現在有沒有人指示你操作？');
-      assert.equal(api.calls().length - before, 4);
+      assert.equal(api.calls().length - before, 5, '分支每輪仍恰好 1 次呼叫');
     });
     await test('整段測試期間，所有呼叫的開始時間相鄰皆相隔 ≥ 1.2 秒', async () => {
       const calls = api.calls();

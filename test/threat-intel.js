@@ -84,7 +84,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
     for (const [caseId, choice, why] of [['C01', 'pause', '有人指示客戶匯款，先暫停補查'], ['C07', 'continue', '先繼續核對']]) {
       const s = (await call('POST', '/sessions', { caseId })).j;
       await call('POST', `/sessions/${s.id}/ask`, { text: '現在有沒有人指示你操作？' });
-      const d = await call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why });
+      const d = await call('POST', `/sessions/${s.id}/decision`, { choice, rationale: why, review: choice === 'pause' ? '核對收款人身分、用途與可核對的資料' : undefined });
       assert.equal(d.s, 200, JSON.stringify(d.j));
     }
     const r = (await call('GET', '/history')).j;

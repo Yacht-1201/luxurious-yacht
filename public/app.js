@@ -133,7 +133,8 @@
   // 目前只開放國語與 English；台語先隱藏（後端與既有紀錄仍支援，之後要開只要把 tw 加回 LANGS）
   const LANGS = { zh: '國語', en: 'English' };
   const LANG_LABEL = { zh: '國語', en: 'English', tw: '台語' };
-  const PERSONAS = [['calm', '沉穩'], ['hurried', '趕時間'], ['nervous', '緊張']];
+  const PERSONAS = [['calm', '平緩'], ['hurried', '趕時間'], ['nervous', '緊張'], ['random', '隨機']];
+  const RANDOM_LABEL = '🎲 隨機客戶（可能是正常客人）';
   const speech = window.shieldSpeech || { canSpeak: false, canListen: false, speakable: () => false, speak() {}, stop() {}, listen: () => null, hasVoice: () => false };
   const getLang = () => { const v = localStorage.getItem('drill.lang'); return LANGS[v] ? v : 'zh'; };
   const autoSpeakOn = () => localStorage.getItem('drill.tts') === '1';
@@ -210,73 +211,10 @@
     }
   }
 
-  // ───────── 櫃台場景（純裝飾的 SVG；表情只依櫃員的問法，不依案情）─────────
-  const FACES = {
-    calm: `<g class="blink"><circle cx="-9" cy="-3" r="2.8" fill="#1b2a35"/><circle cx="9" cy="-3" r="2.8" fill="#1b2a35"/></g>
-      <path d="M-14 -11 Q-9 -14 -4 -11 M4 -11 Q9 -14 14 -11" stroke="#2b2a33" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M-7 11 Q0 17 7 11" stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    confused: `<g class="blink"><circle cx="-9" cy="-3" r="2.8" fill="#1b2a35"/><circle cx="9" cy="-3" r="2.8" fill="#1b2a35"/></g>
-      <path d="M-14 -15 Q-9 -19 -4 -14 M4 -9 L14 -11" stroke="#2b2a33" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M-7 13 Q-3 10 1 13 Q5 16 8 12" stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <text class="floaty" x="30" y="-34" font-size="28" font-weight="800" fill="#e0a21a" font-family="sans-serif">?</text>`,
-    impatient: `<g class="blink"><circle cx="-9" cy="-2" r="2.8" fill="#1b2a35"/><circle cx="9" cy="-2" r="2.8" fill="#1b2a35"/></g>
-      <path d="M-15 -14 L-4 -9 M15 -14 L4 -9" stroke="#2b2a33" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M-8 16 Q0 10 8 16" stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M30 -16 q-6 9 0 13 q6 -4 0 -13z" fill="#6ec6ff"/>`,
-    thinking: `<g class="blink"><circle cx="-9" cy="-6" r="2.8" fill="#1b2a35"/><circle cx="9" cy="-6" r="2.8" fill="#1b2a35"/></g>
-      <path d="M-14 -13 Q-9 -16 -4 -13 M4 -13 Q9 -16 14 -13" stroke="#2b2a33" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M-6 13 H6" stroke="#8a4b3a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <g><circle class="dot" cx="34" cy="-30" r="3" fill="#5d6f7b"/><circle class="dot" cx="43" cy="-38" r="4" fill="#5d6f7b"/><circle class="dot" cx="55" cy="-48" r="6" fill="#5d6f7b"/></g>`,
-  };
-  const QUEUE_COLORS = ['#8fa6b6', '#b3a08f', '#86a99b', '#ab98b8', '#a2b296', '#bf9f92'];
-
-  function sceneSvg({ mood = 'calm', queue = 1, ticket = 21 }) {
-    const face = FACES[mood] || FACES.calm;
-    const people = [];
-    for (let i = 0; i < queue; i++) {
-      const x = 76 + i * 30;
-      const c = QUEUE_COLORS[i % QUEUE_COLORS.length];
-      people.push(`<g class="qp" style="animation-delay:${(i * 0.37).toFixed(2)}s" transform="translate(${x} 130)"><circle cy="-38" r="9" fill="${c}"/><path d="M-12 2 Q-12 -26 0 -26 Q12 -26 12 2 Z" fill="${c}"/></g>`);
-    }
-    const no = String(Math.max(0, Number(ticket) || 0)).padStart(3, '0');
-    return `<svg viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax slice">
-  <defs>
-    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3edf3"/><stop offset="1" stop-color="#c5d6e1"/></linearGradient>
-    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".38"/><stop offset="1" stop-color="#ffffff" stop-opacity=".05"/></linearGradient>
-  </defs>
-  <rect width="640" height="200" fill="url(#wall)"/>
-  <rect y="128" width="640" height="72" fill="#b4c5d1"/>
-  <rect y="126" width="640" height="3" fill="#a3b5c2"/>
-  <rect x="36" y="22" width="104" height="28" rx="6" fill="#ffffff" opacity=".85"/>
-  <text x="88" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#17415c" font-family="sans-serif">臨櫃服務</text>
-  <rect x="246" y="12" width="100" height="40" rx="7" fill="#0e2a3d"/>
-  <text x="296" y="26" text-anchor="middle" font-size="10" fill="#a9c0cf" font-family="sans-serif">叫號</text>
-  <text x="296" y="46" text-anchor="middle" font-size="20" font-weight="800" fill="#f5a524" font-family="monospace">${no}</text>
-  <circle cx="590" cy="40" r="20" fill="#fff" stroke="#0e2a3d" stroke-width="3"/>
-  <path d="M590 40 V28 M590 40 L598 44" stroke="#0e2a3d" stroke-width="2.4" stroke-linecap="round"/>
-  <rect x="52" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/><rect x="${76 + Math.max(queue, 3) * 30 + 6}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/>
-  <path d="M54 96 Q${(54 + 76 + Math.max(queue, 3) * 30 + 8) / 2} 110 ${78 + Math.max(queue, 3) * 30 + 6} 96" stroke="#c0503f" stroke-width="3" fill="none"/>
-  ${people.join('')}
-  <g transform="translate(450 108)"><g class="breathe">
-    <path d="M-52 96 Q-52 34 -22 28 L22 28 Q52 34 52 96 Z" fill="#2f7aa1"/>
-    <rect x="-8" y="18" width="16" height="14" fill="#e3b08a"/>
-    <path d="M-11 28 L0 42 L11 28" fill="#fff"/>
-    <circle cx="-26" cy="2" r="4.5" fill="#f0c4a0"/><circle cx="26" cy="2" r="4.5" fill="#f0c4a0"/>
-    <circle r="26" fill="#f0c4a0"/>
-    <path d="M-27 -3 Q-30 -34 0 -34 Q30 -34 27 -3 Q22 -19 0 -19 Q-22 -19 -27 -3Z" fill="#2b2a33"/>
-    ${face}
-  </g></g>
-  <rect x="330" y="30" width="236" height="112" fill="url(#glass)"/>
-  <path d="M350 142 L398 30 M392 142 L432 30" stroke="#fff" stroke-opacity=".28" stroke-width="10"/>
-  <rect y="140" width="640" height="60" fill="#0e2a3d"/>
-  <rect y="140" width="640" height="6" fill="#235a7d"/>
-  <rect x="500" y="130" width="52" height="10" rx="2" fill="#f4f7f9"/><rect x="506" y="124" width="46" height="8" rx="2" fill="#dfe8ee"/>
-  <rect x="300" y="156" width="100" height="26" rx="5" fill="#f5a524"/>
-  <text x="350" y="174" text-anchor="middle" font-size="13" font-weight="700" fill="#3b2600" font-family="sans-serif">櫃員（你）</text>
-</svg>`;
-  }
+  // ───────── 櫃台場景：畫法在 scene.js（客戶外觀依年齡層／性別，表情與排隊人群依耐心值變化）─────────
+  const sceneSvg = (o) => window.Scene.svg(o);
   function sceneEl(opts) {
-    const d = h('div', { class: `scene${opts.mood === 'impatient' ? ' hurry' : ''}`, 'aria-hidden': 'true' });
+    const d = h('div', { class: `scene${opts.patience < 40 || opts.mood === 'impatient' ? ' hurry' : ''}`, 'aria-hidden': 'true' });
     d.innerHTML = sceneSvg(opts); // 只含固定模板與數字，沒有任何使用者輸入
     return d;
   }
@@ -495,6 +433,11 @@
           h('label', { for: 'persona-select' }, '客戶狀態', persona),
           h('label', { for: 'lang-select' }, '客戶語言', langSel))),
       h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, '依官方受害排行分組。每一組都可能混有正常業務或資訊不足的情境，靠提問判斷，不是每個都是詐騙。客戶說英文時，畫面會附中文翻譯字幕，也可以朗讀。開始後，上方的下拉選單還能隨時換題型、客戶狀態與語言。'),
+      h('button', { class: 'case-card random-card', type: 'button', id: 'random-start', onclick: () => startCase('RANDOM', 'random', null, true) },
+        h('div', { class: 'tag' }, '隨機模式'),
+        h('strong', null, '🎲 隨機客戶：這位客人可能被騙，也可能完全正常'),
+        h('p', null, '系統隨機抽出客戶的年齡層、當下情緒和案情。年輕人、中年人與長者碰到同一種詐騙，反應不一樣：有人深信不疑、要換個角度再問，有人一被點到就醒。也可能抽到正常客戶，不要看到問題就當成詐騙。結案後才揭曉。'),
+        h('span', { class: 'go' }, '開始隨機演練 →')),
       freshSection,
       intel ? sections : grid(cases),
       intel && others.length ? h('details', { class: 'case-more' }, h('summary', null, `更多情境（${others.length}）`), grid(others)) : null,
@@ -506,9 +449,9 @@
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '⏱️'), h('b', null, '留意櫃台壓力'), h('p', null, '後方排隊會越來越長，客戶的耐心會下降（每問一句約 −6）；問得模糊或重複，掉得更快。完成得越快，最後分數越高（最多 +10）。')),
           h('div', { class: 'step' }, h('div', { class: 'ico' }, '⚖️'), h('b', null, '做出判斷'), h('p', null, '覺得足夠就提交處置並寫一句理由。結案後揭曉案情，給你星等與徽章。'))),
         h('div', { class: 'actions3' },
-          h('div', null, h('b', null, '繼續核對'), '資訊足夠，進行後續核對與匯款作業。'),
-          h('div', null, h('b', null, '暫停並補查'), '先不處理這筆匯款，補問或補查資訊。'),
-          h('div', null, h('b', null, '請主管協助'), '交由主管判斷，或請主管介入處理。'))),
+          h('div', null, h('b', null, '確認放款'), '資訊足夠、沒有疑點，讓客戶完成這筆匯款。'),
+          h('div', null, h('b', null, '待審查'), '先不放款，並寫下要審查什麼（收款人、用途、文件…）。'),
+          h('div', null, h('b', null, '請警方協助'), '發現具體的詐騙跡象，報請警方協助，並寫下原因。'))),
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
@@ -628,7 +571,7 @@
 
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   // 分數算式：判斷＋徽章＋速度
-  const scoreFormula = (ev) => `判斷 ${ev.scoreBase} 分${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}${ev.scoreSpeed ? ` ＋ 速度 ${ev.scoreSpeed}` : ''}`;
+  const scoreFormula = (ev) => `判斷 ${ev.scoreBase} 分${ev.scoreReason ? ` ＋ 理由 ${ev.scoreReason}` : ''}${ev.scoreBonus ? ` ＋ 徽章 ${ev.scoreBonus}` : ''}${ev.scoreSpeed ? ` ＋ 速度 ${ev.scoreSpeed}` : ''}${ev.scoreReview ? ` ＋ 顧客心得 ${ev.scoreReview}` : ''}`;
   function speedNote(ev) {
     const sp = ev.speed;
     if (!sp || sp.seconds === null) return '這次沒有計時資料';
@@ -678,7 +621,7 @@
   const loadCases = () => { casesCache = casesCache || Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]); casesCache.catch(() => { casesCache = null; }); return casesCache; };
   function drillOptions(s) {
     if (s.status !== 'active' || s.branchOf || s.taskId) return null;
-    const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型' }, h('option', { value: s.caseId }, s.caseLabel));
+    const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型' }, h('option', { value: s.caseId }, s.random && s.caseId === 'RANDOM' ? RANDOM_LABEL : s.caseLabel));
     const personaSel = h('select', { id: 'opt-persona', 'aria-label': '客戶狀態' },
       PERSONAS.map(([v, l]) => h('option', { value: v, selected: v === s.personaKey ? true : null }, l)));
     const langEntries = [...Object.entries(LANGS), ...(LANGS[s.lang] ? [] : [[s.lang, `${LANG_LABEL[s.lang] || s.lang}（這一場）`]])];
@@ -691,10 +634,14 @@
     // 這個題型目前沒有的語言（沒連上 AI 時，英文只有部分題型有）→ 反灰並註明
     function syncLang() {
       const c = caseList.find((x) => x.id === caseSel.value);
+      const randomNoAi = caseSel.value === 'RANDOM' && status && status.mode === 'mock';
       for (const o of langSel.options) {
         const base = LANG_LABEL[o.value] || o.value;
         const missing = Boolean(c) && o.value !== s.lang && !(c.langs || ['zh']).includes(o.value);
-        o.disabled = missing; o.textContent = missing ? `${base}（此題需連上 AI）` : (o.value === s.lang && !LANGS[s.lang] ? `${base}（這一場）` : base);
+        o.disabled = missing;
+        o.textContent = missing ? `${base}（此題需連上 AI）`
+          : randomNoAi && o.value !== 'zh' ? `${base}（未連 AI：只抽到部分題型）`
+            : (o.value === s.lang && !LANGS[s.lang] ? `${base}（這一場）` : base);
       }
     }
     loadCases().then(([cases, intel]) => {
@@ -710,7 +657,8 @@
       }
       const rest = cases.filter((c) => !used.has(c.id));
       if (rest.length) groups.push(h('optgroup', { label: intel ? '其他情境' : '情境' }, rest.map(opt)));
-      if (!byId.has(s.caseId)) groups.unshift(h('option', { value: s.caseId, selected: true }, s.caseLabel));
+      if (s.caseId !== 'RANDOM' && !byId.has(s.caseId)) groups.unshift(h('option', { value: s.caseId, selected: true }, s.caseLabel));
+      groups.unshift(h('option', { value: 'RANDOM', selected: s.caseId === 'RANDOM' ? true : null }, RANDOM_LABEL));
       caseSel.replaceChildren(...groups);
       caseSel.value = s.caseId;
       syncLang();
@@ -730,11 +678,24 @@
         revert(); // 沒開成功：留在這一場
       } finally { busy = false; all.forEach((x) => { x.disabled = false; }); }
     }
+    // 換到「隨機客戶」時，客戶狀態也一起隨機（之後還是可以手動改）
+    caseSel.addEventListener('change', () => { if (caseSel.value === 'RANDOM' && s.caseId !== 'RANDOM') personaSel.value = 'random'; });
     all.forEach((x) => x.addEventListener('change', apply));
     caseSel.addEventListener('change', syncLang);
+    const reroll = h('button', { class: 'btn small ghost dark reroll', type: 'button', id: 'opt-reroll', title: '重新抽一位隨機客戶（案情、年齡層、情緒都重抽）' }, '🎲 再抽一位');
+    reroll.addEventListener('click', async () => {
+      if (busy) return;
+      if (s.turns.length > 0 && !confirm('再抽一位會重新開始這一場，目前的對話會被清除。確定嗎？')) return;
+      busy = true; all.concat(reroll).forEach((x) => { x.disabled = true; });
+      try {
+        await startCase('RANDOM', 'random', null, true);
+        if (localStorage.getItem(LS_KEY) !== s.id) { api(`/sessions/${s.id}`, { method: 'DELETE' }).catch(() => {}); return; }
+      } finally { busy = false; all.concat(reroll).forEach((x) => { x.disabled = false; }); }
+    });
     const el = h('div', { class: 'drill-opts', role: 'group', 'aria-label': '演練設定' },
-      h('label', null, '題型', caseSel), h('label', null, '客戶狀態', personaSel), h('label', null, '客戶語言', langSel));
-    el.setBusy = (b) => { all.forEach((x) => { x.disabled = b || busy; }); };
+      h('label', null, '題型', caseSel), h('label', null, '客戶狀態', personaSel), h('label', null, '客戶語言', langSel),
+      s.random ? reroll : null);
+    el.setBusy = (b) => { all.concat(reroll).forEach((x) => { x.disabled = b || busy; }); };
     return el;
   }
 
@@ -746,8 +707,10 @@
     const prevClues = incremental ? lastChat.clues : new Set();
     lastChat = { id: s.id, turns: s.turns.length, clues: new Set(s.obtained.map((c) => c.title)) };
     const p = s.pressure || { mood: 'calm', moodLabel: '平靜', queue: 1, ticket: 21 };
-    const scene = sceneEl({ mood: p.mood, queue: p.queue, ticket: p.ticket });
-    const moodTag = h('span', { class: `mood-tag ${p.mood}` }, `客戶看起來：${p.moodLabel}`);
+    const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look };
+    const expr = window.Scene.expressionOf(p.mood, p.patience);
+    const scene = sceneEl(sceneOpts);
+    const moodTag = h('span', { class: `mood-tag ${expr}` }, `客戶看起來：${window.Scene.label(expr)}`);
     const opts = drillOptions(s);
 
     const log = h('div', { class: 'chat-log', id: 'chat-log', role: 'log', 'aria-label': '對話紀錄' });
@@ -826,8 +789,8 @@
         id: 'pending-a', who: h('div', { class: 'who' }, '客戶'),
         bubble: h('div', { class: 'bubble typing' }, h('span', { class: 'dots' }, h('i'), h('i'), h('i')), waitLabel),
       }));
-      scene.innerHTML = sceneSvg({ mood: 'thinking', queue: p.queue, ticket: p.ticket });
-      moodTag.className = 'mood-tag';
+      scene.innerHTML = sceneSvg({ ...sceneOpts, mood: 'thinking' });
+      moodTag.className = 'mood-tag thinking';
       moodTag.textContent = '客戶看起來：思考中';
       log.scrollTop = log.scrollHeight;
       try {
@@ -849,9 +812,9 @@
         toast(e.message);
         document.getElementById('pending-q')?.remove();
         document.getElementById('pending-a')?.remove();
-        scene.innerHTML = sceneSvg({ mood: p.mood, queue: p.queue, ticket: p.ticket });
-        moodTag.className = `mood-tag ${p.mood}`;
-        moodTag.textContent = `客戶看起來：${p.moodLabel}`;
+        scene.innerHTML = sceneSvg(sceneOpts);
+        moodTag.className = `mood-tag ${expr}`;
+        moodTag.textContent = `客戶看起來：${window.Scene.label(expr)}`;
         sendBtn.disabled = false; input.disabled = false; if (opts) opts.setBusy(false); input.focus();
       }
     }
@@ -866,7 +829,7 @@
       opts,
       h('div', { class: 'chat-head' },
         h('strong', null, `${s.caseLabel}${s.branchOf ? '・重練分支' : ''}`),
-        h('span', { class: 'muted small' }, `v${s.caseVersion} · 客戶狀態 ${s.persona}`),
+        h('span', { class: 'muted small' }, s.random && s.appearance ? `${s.appearance.ageLabel}（${s.appearance.age}）· 客戶狀態 ${s.persona}` : `v${s.caseVersion} · 客戶狀態 ${s.persona}`),
         s.lang !== 'zh' ? h('span', { class: 'chip kind' }, s.lang === 'en' ? 'English・附中文翻譯' : '台語・附中文翻譯，用字僅供參考') : null),
       s.introduction && h('p', { class: 'chat-context' }, s.introduction),
       log, form);
@@ -886,17 +849,30 @@
       : h('p', { class: 'empty' }, '還沒有取得任何資訊。向客戶發問後，取得的資訊會出現在這裡。');
 
     const choices = [
-      ['continue', '繼續核對', '目前資訊足夠，繼續進行後續核對與匯款作業。'],
-      ['pause', '暫停並補查', '先不處理這筆匯款，補問或補查資訊。'],
-      ['supervisor', '請主管協助', '交由主管判斷，或請主管介入處理。'],
+      ['continue', '確認放款', '資料足夠、沒有疑點，讓客戶完成這筆匯款。'],
+      ['pause', '待審查', '先不放款，並寫下你要審查什麼（收款人、用途、文件…）。'],
+      ['police', '請警方協助', '發現具體的詐騙跡象，報請警方協助，並寫下原因。'],
     ];
-    const rationale = h('textarea', { id: 'rationale', maxlength: '200', rows: '3', placeholder: '用一句話寫下你的理由…', 'aria-label': '處置理由' });
+    const review = h('textarea', { id: 'review', maxlength: '200', rows: '2', placeholder: '要審查什麼？例如：收款人是誰、款項用途、有沒有可核對的文件或公文…', 'aria-label': '要審查的項目' });
+    const reviewBox = h('label', { class: 'review-box', hidden: true }, h('span', null, '要審查什麼（必填）'), review);
+    const rationale = h('textarea', { id: 'rationale', maxlength: '200', rows: '3', placeholder: '用一句話寫下你的理由，盡量引用客戶說過的事…', 'aria-label': '處置理由' });
+    const rationaleLabel = h('span', null, '你的理由');
+    const rationaleBox = h('label', { class: 'review-box' }, rationaleLabel, rationale);
     const err = h('div', { class: 'form-err', role: 'alert' });
     const decisionForm = h('form', null,
       h('div', { class: 'choices', role: 'radiogroup', 'aria-label': '處置選項' }, choices.map(([v, label, desc]) =>
         h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'choice', value: v }), h('div', null, h('b', null, label), h('span', null, desc))))),
-      rationale, err,
+      reviewBox, rationaleBox, err,
+      h('p', { class: 'muted small', style: 'margin:6px 0 10px' }, '評分會看你寫的理由有沒有連到對話中真的問到的事；待審查還會看審查項目夠不夠具體。'),
       h('button', { class: 'btn accent', type: 'submit', style: 'width:100%' }, '提交判斷並結案'));
+    decisionForm.addEventListener('change', (e) => {
+      if (e.target.name !== 'choice') return;
+      reviewBox.hidden = e.target.value !== 'pause';
+      err.textContent = '';
+      const police = e.target.value === 'police';
+      rationaleLabel.textContent = police ? '報請警方的原因（必填）' : '你的理由';
+      rationale.placeholder = police ? '寫下你看到哪些具體疑點，例如客戶說過的哪一句話…' : '用一句話寫下你的理由，盡量引用客戶說過的事…';
+    });
     decisionForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submit = decisionForm.querySelector('button[type=submit]');
@@ -904,12 +880,13 @@
       const activeRoute = routeSeq;
       const choice = decisionForm.querySelector('input[name=choice]:checked')?.value;
       if (!choice) { err.textContent = '請選擇一個處置。'; return; }
-      if (rationale.value.trim().length < 4) { err.textContent = '請用一句話寫下你的理由（至少 4 個字）。'; rationale.focus(); return; }
+      if (choice === 'pause' && review.value.trim().length < 4) { err.textContent = '選擇「待審查」要寫下你打算審查什麼（至少 4 個字）。'; review.focus(); return; }
+      if (rationale.value.trim().length < 4) { err.textContent = `請用一句話寫下你的${choice === 'police' ? '原因' : '理由'}（至少 4 個字）。`; rationale.focus(); return; }
       if (!confirm('提交後就不能再向客戶發問，確定要結案嗎？')) return;
       err.textContent = '';
       submit.disabled = true;
       try {
-        await api(`/sessions/${s.id}/decision`, { method: 'POST', body: { choice, rationale: rationale.value } });
+        await api(`/sessions/${s.id}/decision`, { method: 'POST', body: { choice, rationale: rationale.value, review: choice === 'pause' ? review.value : undefined } });
         if (activeRoute !== routeSeq) return;
         if (s.branchOf) go(`#/compare/${s.branchOf}/${s.id}`); else go(`#/s/${s.id}`);
       } catch (ex) { err.textContent = ex.message; } finally { submit.disabled = false; }
@@ -1003,7 +980,7 @@
     g.fillStyle = 'rgba(255,255,255,.06)';
     g.beginPath(); g.arc(W - 120, 140, 260, 0, Math.PI * 2); g.fill();
     text('銀行臨櫃防詐演練', W / 2, 150, 56, '#ffffff');
-    text(`${fb.caseLabel}・結案成績`, W / 2, 214, 34, '#a9c0cf', '500');
+    text(`${fb.random ? '隨機客戶' : fb.caseLabel}・結案成績`, W / 2, 214, 34, '#a9c0cf', '500');
     for (let i = 0; i < 3; i++) text('★', W / 2 + (i - 1) * 150, 400, 150, i < ev.stars ? '#f5a524' : 'rgba(255,255,255,.2)', '700');
     text(ev.rank, W / 2, 510, 72, '#f5a524');
     text(String(ev.score), W / 2 - 40, 730, 230, '#ffffff', '800');
@@ -1118,7 +1095,8 @@
     const stage = h('section', { class: 'stage', 'aria-label': '你的決定' },
       h('div', { class: 'label' }, '你的決定'),
       h('div', { class: 'decision' }, fb.decision.label),
-      h('div', { class: 'rationale' }, `「${fb.decision.rationale}」`),
+      fb.decision.review ? h('div', { class: 'rationale' }, `要審查：「${fb.decision.review}」`) : null,
+      h('div', { class: 'rationale' }, `${fb.decision.choice === 'police' ? '原因' : '理由'}：「${fb.decision.rationale}」`),
       suspense, revealBtn);
 
     // 二、揭曉後才出現的內容
@@ -1139,6 +1117,26 @@
       h('p', { style: 'margin:0 0 8px' }, fb.caseReveal.overview),
       h('ul', { class: 'truth' }, fb.caseReveal.truth.map((t) => h('li', null, t))),
       h('p', { class: 'muted small', style: 'margin:10px 0 0' }, `演練預期：${fb.expectedText}　以上為虛構訓練情境。`));
+
+    const rr = fb.randomReveal;
+    const randomCard = rr ? h('section', { class: 'card truth-card random-reveal', 'aria-label': '這位客戶的設定' },
+      h('h3', null, '🎲 這位隨機客戶的設定'),
+      h('ul', { class: 'truth' },
+        h('li', null, h('b', null, '年齡層：'), `${rr.profile}（${rr.age}）`),
+        h('li', null, h('b', null, '當下情緒：'), rr.mood),
+        h('li', null, h('b', null, '對這件事的態度：'), `${rr.stanceLabel}。${rr.stanceDesc}`),
+        rr.who ? h('li', null, h('b', null, '人物背景：'), rr.who) : null),
+      h('p', { class: 'muted small', style: 'margin:10px 0 0' }, '同一種詐騙，換一個人、換一種態度，問法就要跟著調整；情緒緊張的人也可能是完全正常的客戶。')) : null;
+
+    // 顧客心得：扮演客戶的人寫的溝通感受（最多加 5 分）
+    const cr = fb.customerReview;
+    const reviewCard = cr ? h('section', { class: 'card customer-review', 'aria-label': '顧客心得' },
+      h('h3', null, '💬 顧客心得', h('span', { class: 'chip kind' }, cr.sourceLabel)),
+      h('p', { class: 'cr-comment' }, `「${cr.comment}」`, h('span', { class: 'muted small' }, `——${cr.from}客戶`)),
+      h('div', { class: 'cr-stars' }, cr.ratings.map((r) => h('span', { class: 'cr-star' }, h('b', null, r.label), h('i', { 'aria-label': `${r.stars} 顆星` }, '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars))))),
+      cr.quotes.length ? h('ul', { class: 'cr-quotes' }, cr.quotes.map((q) => h('li', null, h('span', { class: 'muted small' }, `第 ${q.n} 輪｜${q.why}`), h('div', null, `你說：「${q.teller}」`)))) : null,
+      h('p', { class: 'muted small', style: 'margin:8px 0 0' },
+        cr.flagged ? cr.note : `加分 +${cr.bonus}（最多 +${cr.max}）。只評你的溝通方式（聽得懂、被尊重、有安全感），不評該不該放款；客戶不知道案情。${cr.note ? ' ' + cr.note : ''}`)) : null;
 
     // 關鍵時刻
     const bestTurn = fb.timeline.find((t) => t.gained.some((g) => g.key)) || fb.timeline.find((t) => t.gained.length);
@@ -1182,7 +1180,11 @@
         h('h2', { style: 'margin:0' }, `你的處置：${fb.decision.label}`),
         h('span', { class: `chip ${ev.level}` }, ev.levelLabel)),
       h('p', { style: 'margin:0 0 8px' }, ev.explain),
-      h('div', { class: 'quote' }, h('div', { class: 'q-line' }, h('b', null, '你的理由'), h('span', null, `「${fb.decision.rationale}」`))),
+      fb.decision.review ? h('div', { class: 'quote' }, h('div', { class: 'q-line' }, h('b', null, '要審查'), h('span', null, `「${fb.decision.review}」`))) : null,
+      h('div', { class: 'quote' }, h('div', { class: 'q-line' }, h('b', null, fb.decision.choice === 'police' ? '你的原因' : '你的理由'), h('span', null, `「${fb.decision.rationale}」`))),
+      ev.reason ? h('div', { class: 'reason-box' },
+        h('strong', null, `理由分 ${ev.reason.points} / ${ev.reason.max}`),
+        h('ul', { class: 'note-list' }, ev.reason.parts.map((x) => h('li', null, h('b', null, `${x.label} ${x.points}/${x.max}：`), x.note)))) : null,
       (supported.length || unsupported.length) ? h('ul', { class: 'note-list' },
         supported.map((m) => h('li', null, `理由提到「${m.title}」，對話中確實取得了這項資訊。`, ' ',
           h('button', { class: 'linklike', type: 'button', onclick: () => jumpTo(m.turnId) }, '看原句 →'))),
@@ -1232,6 +1234,8 @@
       hero,
       dash.root,
       truth,
+      randomCard,
+      reviewCard,
       h('section', { class: 'section', style: 'margin-top:0' }, h('h2', null, '關鍵時刻'), moments),
       h('section', { class: 'section', style: 'margin-top:0' }, timeline),
       summary, coach.root,
@@ -1290,6 +1294,7 @@
     return h('div', { class: `card summary ${res.evaluation.level}` },
       h('div', { class: 'row' }, h('strong', null, `處置：${res.decision.label}`), h('span', { class: `chip ${res.evaluation.level}` }, res.evaluation.levelLabel)),
       h('p', { style: 'margin:0 0 8px' }, res.evaluation.explain),
+      res.decision.review ? h('div', { class: 'quote' }, h('div', { class: 'q-line' }, h('b', null, '要審查'), h('span', null, `「${res.decision.review}」`))) : null,
       h('div', { class: 'quote' }, h('div', { class: 'q-line' }, h('b', null, '理由'), h('span', null, `「${res.decision.rationale}」`))),
       res.evaluation.mentions.filter((m) => m.kind === 'unsupported').map((m) =>
         h('div', { class: 'muted small', style: 'margin-top:6px' }, `※ 理由提到「${m.title}」，但對話中沒有取得，屬推測。`)));

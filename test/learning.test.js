@@ -139,7 +139,7 @@ test('離線端對端 API：演練 → 覆核 → 缺口 → 草稿 → 發布 �
   const retrain = await call('POST', '/api/sessions', { caseId: pending.id, taskId: task.id });
   assert.equal((await call('POST', '/api/sessions', { caseId: pending.id, taskId: task.id })).id, retrain.id);
   await call('POST', `/api/sessions/${retrain.id}/ask`, { text: '可以說明想辦理什麼用途嗎？' });
-  await call('POST', `/api/sessions/${retrain.id}/decision`, { choice: 'pause', rationale: reason });
+  await call('POST', `/api/sessions/${retrain.id}/decision`, { choice: 'pause', rationale: reason, review: '核對收款人身分、用途與可核對的資料' });
   const lineage = (await call('GET', '/api/analytics')).tasks[0];
   assert.equal(lineage.runStatus, 'evaluated');
   assert.equal(lineage.sourceSessionId, s.id);
@@ -192,7 +192,7 @@ test('假 Bedrock：模型格式錯誤可重試，引用失敗待覆核，模型
   const make = async () => {
     const session = await call('POST', '/api/sessions', { caseId: 'S03' });
     await call('POST', `/api/sessions/${session.id}/ask`, { text: '請問有什麼資料可以核對？' });
-    await call('POST', `/api/sessions/${session.id}/decision`, { choice: 'pause', rationale: reason });
+    await call('POST', `/api/sessions/${session.id}/decision`, { choice: 'pause', rationale: reason, review: '核對收款人身分、用途與可核對的資料' });
     return `/api/sessions/${session.id}/coach`;
   };
   const reportPath = await make();
