@@ -24,7 +24,7 @@
     return e;
   }
   // 主管身分：登入後存在 sessionStorage（關閉分頁就登出）。主管功能的路徑在第一次呼叫前先要求選名字（和 PIN）。
-  const SUP_PATH = /^\/(team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|export)(\/|\?|$)/;
+  const SUP_PATH = /^\/(team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|report|export)(\/|\?|$)/;
   const getSup = () => { try { return JSON.parse(sessionStorage.getItem('sl.sup') || 'null'); } catch { return null; } };
   const supLogout = () => { sessionStorage.removeItem('sl.sup'); sessionStorage.removeItem('sl.pin'); };
   let supPrompt = null;
@@ -1213,7 +1213,7 @@
     window.scrollTo(0, 0);
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
-      const active = ['research', 'organization', 'learning', 'team', 'effect', 'me'].includes(parts[0]) ? parts[0] : '';
+      const active = ['research', 'organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
       for (const link of document.querySelectorAll('.work-nav a')) {
         if (link.getAttribute('href') === `#/${active}`) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');

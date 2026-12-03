@@ -33,7 +33,7 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
   // 「只看真實學員」：示範（虛構）學員會讓數字好看，給評審看真實成效時要能一鍵排除。成效估算與匯出共用。
   const realOnly = () => sessionStorage.getItem('sl.real') === '1';
   const demoQs = () => (realOnly() ? '&demo=exclude' : '');
-  const realToggle = (d, text = ' 只看真實學員（排除「（示範）」虛構資料）') => (d.demoLearners || d.demoCount ? h('label', { class: 'real-toggle' },
+  const realToggle = (d, text = ' 只看真實學員（排除「（示範）」虛構資料）') => (d.demoLearners || d.demoCount || realOnly() ? h('label', { class: 'real-toggle' },
     h('input', { type: 'checkbox', checked: realOnly(), onchange: (e) => { sessionStorage.setItem('sl.real', e.target.checked ? '1' : '0'); go(location.hash); } }),
     text) : null);
   async function downloadCsv(kind, scope) {
@@ -270,6 +270,54 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
           h('li', null, '95% 信賴區間用配對 t 分布計算；進步分數不是常態分布、人數又少時，只是粗略參考。'))));
   }
 
+
+  // ───────── 班級週報 ─────────
+  const PERIOD_OPTS = [[7, '近 7 天'], [14, '近 14 天'], [30, '近 30 天'], [0, '全部']];
+  const getDays = () => { const v = Number(sessionStorage.getItem('sl.days')); return PERIOD_OPTS.some(([k]) => k === v) && sessionStorage.getItem('sl.days') != null ? v : 7; };
+  async function report() {
+    const scope = getScope();
+    const days = getDays();
+    const d = await api(`/report?scope=${scope}&days=${days}${demoQs()}`);
+    const sup = getSup();
+    const head = [supBar(sup), scopeTabs(d, scope)];
+    const intro = '一鍵看這班這段時間最需要什麼：最弱的能力、建議加練的案例、該提醒的學員。數字全部來自演練紀錄，建議是規則式（最弱能力 → 對應案例）。';
+    const periodTabs = h('div', { class: 'seg', role: 'group', 'aria-label': '統計期間' }, PERIOD_OPTS.map(([k, label]) =>
+      h('button', { type: 'button', class: `seg-btn${k === days ? ' on' : ''}`, 'aria-pressed': String(k === days), onclick: () => { sessionStorage.setItem('sl.days', String(k)); go(location.hash); } }, label)));
+    const copy = async (btn) => {
+      try { await navigator.clipboard.writeText(d.text); btn.textContent = '已複製'; } catch { window.prompt('請手動複製：', d.text); }
+      setTimeout(() => { btn.textContent = '複製成文字'; }, 1800);
+    };
+    const bar = h('div', { class: 'export-bar no-print' }, periodTabs,
+      h('button', { class: 'btn small ghost dark', type: 'button', onclick: (e) => copy(e.currentTarget) }, '複製成文字'),
+      h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => window.print() }, '列印／存成 PDF'));
+    const noprint = (n) => h('div', { class: 'no-print' }, n);
+    if (!d.learnerCount) return page('Class Report', '班級週報', intro, ...head, noprint(realToggle(d)), h('div', { class: 'card' }, h('p', { style: 'margin:0' }, '這個範圍還沒有學員。請先到「學員成果」認領學員、換個範圍，或載入示範資料。')));
+    const nameOf = (x) => h('a', { href: `#/team/${x.id}` }, x.name);
+    const list = (items, render, empty) => (items.length ? h('ul', { class: 'report-list' }, items.map(render)) : h('p', { class: 'muted small', style: 'margin:0' }, empty));
+    const abilityRows = d.abilities.filter((a) => a.percent != null).map((a) => ({ label: a.label, value: a.percent / 100, display: `${a.percent}%` }));
+    return page('Class Report', `班級週報・${d.className}`, `${d.periodLabel}${d.from ? `（${new Date(d.from).toLocaleDateString('sv-SE')} ～ ${new Date(d.to).toLocaleDateString('sv-SE')}）` : ''}。${intro}`,
+      ...head, noprint(realToggle(d)), bar,
+      d.demoCount ? h('div', { class: 'inline-callout warn' }, h('strong', null, `目前包含 ${d.demoCount} 位示範（虛構）學員`),
+        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '示範資料只用來展示畫面。給評審看真實週報時，請勾選「只看真實學員」。')) : null,
+      h('div', { class: 'kpi-row five' },
+        tile(`${d.activeCount}/${d.learnerCount}`, '有練習的學員'), tile(String(d.sessions), `正式演練次數${d.retries ? `（另重練 ${d.retries}）` : ''}`),
+        tile(d.average == null ? '—' : String(d.average), d.change == null ? '平均分' : `平均分（前一期 ${d.change >= 0 ? '+' : ''}${d.change}）`),
+        tile(d.passRate == null ? '—' : `${d.passRate}%`, '合格率（65 分以上）'), tile(String(d.idleTotal), '期間內沒練習')),
+      h('section', { class: 'card learning-panel' }, h('div', { class: 'panel-head' }, h('h2', null, '本週可以做的事')),
+        d.actions.length ? h('ol', { class: 'report-list' }, d.actions.map((a) => h('li', null, a))) : h('p', { class: 'muted', style: 'margin:0' }, '目前資料不足以給建議。')),
+      h('div', { class: 'dash-grid' },
+        d.sessions ? card('全班五維達成率', C.hbars({ rows: abilityRows.map((r) => ({ ...r, color: r.value >= 0.8 ? C.COLOR.good : r.value >= 0.65 ? C.COLOR.teal : r.value >= 0.4 ? C.COLOR.warn : C.COLOR.bad })), max: 1, width: 560, labelW: 130, valueW: 70, label: '全班五維達成率' }), '只算期間內的正式演練') : null,
+        d.focus.length ? card('最需要加強', h('div', null, d.focus.map((f) => h('div', { class: 'report-focus' },
+          h('strong', null, `${f.label}　${f.percent}%`),
+          f.cases.length ? h('ul', { class: 'report-list' }, f.cases.map((c) => h('li', null, '建議加練：', h('strong', null, c.label.replace(/^案例\s*/, '')), h('span', { class: 'muted small' }, `（${c.reason}）`)))) : null))), '建議的案例會優先挑全班還沒人練過的') : null),
+      h('div', { class: 'dash-grid' },
+        card('需要關心的學員', list(d.attention, (x) => h('li', null, nameOf(x), h('span', { class: 'muted small' }, `　平均 ${x.average}、最近 ${x.last}${x.weakest ? `、最弱：${x.weakest}` : ''}`)), '目前沒有人落在「需關注」。')),
+        card(`${d.periodLabel}沒練習（${d.idleTotal}）`, list(d.idle, (x) => h('li', null, nameOf(x), h('span', { class: 'muted small' }, `　${x.reason}`)), '大家都有練習。'), d.idleTotal > d.idle.length ? `只列前 ${d.idle.length} 位` : null),
+        card('進步最多', list(d.improvers, (x) => h('li', null, nameOf(x), h('span', { class: 'muted small' }, `　${x.from} → ${x.to}（${x.diff > 0 ? '+' : ''}${x.diff}，${x.attempts} 次）`)), '期間內還沒有人連續練兩次以上而且進步。')),
+        card('最難的案例', list(d.hardest, (x) => h('li', null, x.label.replace(/^案例\s*/, ''), h('span', { class: 'muted small' }, `　平均 ${x.average} 分・${x.runs} 次`)), '期間內沒有被練 2 次以上的案例。'))),
+      h('p', { class: 'muted small' }, `產生時間 ${new Date(d.generatedAt).toLocaleString('sv-SE').slice(0, 16)}。這是整理過的紀錄，不是對個人的評價；小樣本（少於 8 位）只看趨勢。`));
+  }
+
   // ───────── 學員自己的成績 ─────────
   async function me() {
     const learner = getLearner();
@@ -283,5 +331,5 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
     }
   }
 
-  return { team, me, effect };
+  return { team, me, effect, report };
 };

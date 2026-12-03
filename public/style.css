@@ -540,3 +540,13 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .export-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
 .real-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin: 0 0 10px; cursor: pointer; }
 .caveats { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* 班級週報 */
+.report-list { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.report-focus { margin: 0 0 12px; }
+@media print {
+  header, .work-nav, .no-print, .sup-bar, .scope-tabs, .toast, #restart-btn { display: none !important; }
+  body { background: #fff; }
+  .page, .dash-card, .card { box-shadow: none !important; break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
