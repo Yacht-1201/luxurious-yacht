@@ -27,6 +27,23 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
       assert.ok(t.nudge && t.nudge.topic, '要有提示');
       assert.deepEqual(Object.keys(t.nudge), ['topic'], '提示只給方向，不給現成問法');
     });
+    await test('照提示框的方向原文問（含「請問…嗎？」），每個案例的每個方向都一定算問到、從提示框消失', async () => {
+      const list = (await call('GET', '/cases')).j; const ids = (list.cases || list).map((c) => c.id);
+      assert.ok(ids.length >= 13, `案例太少：${ids.length}`);
+      const stuck = []; let total = 0;
+      for (const cid of ids) {
+        let s = await begin(cid); const asked = new Set();
+        for (let i = 0; i < 12; i++) {
+          const topic = (s.hints || []).map((h) => h.topic).find((t) => !asked.has(t));
+          if (!topic) break;
+          asked.add(topic); total++;
+          s = await ask(s.id, i % 2 ? `請問${topic}嗎？` : topic);
+          if ((s.hints || []).some((h) => h.topic === topic)) stuck.push(`${cid}：${topic}`);
+        }
+      }
+      assert.ok(total >= 60, `只測了 ${total} 個方向`);
+      assert.deepEqual(stuck, [], `貼上方向卻沒算問到：\n${stuck.join('\n')}`);
+    });
     await test('問到案情之外：標示 fallback，連續卡住時換不同方向', async () => {
       const { id } = await begin('C01');
       const a = last(await ask(id, '你今天有吃飯嗎')); const b = last(await ask(id, '你最喜歡什麼顏色'));
