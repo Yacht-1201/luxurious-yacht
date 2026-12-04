@@ -213,11 +213,10 @@ async function api(req, res, url) {
     const s = mustSession(parts[1]);
     if (method === 'GET' && parts.length === 2) return send(res, 200, engine.publicSession(s));
     if (method === 'DELETE' && parts.length === 2) {
-      // 只能丟掉「還沒結案」的對話（再抽一位、換設定、放棄這一場）；已結案的成績與重練紀錄一律保留，不能刪除。
-      const drop = new Set([s.id]);
-      for (const id of drop) for (const x of store.all()) if (x.branchOf === id) drop.add(x.id);
-      if ([...drop].some((id) => store.get(id)?.status === 'finished')) throw new engine.HttpError(409, '已結案的成績不能刪除。');
-      store.removeTree(s.id);
+      // 重新開始：連同由它衍生的重練分支一起清除
+      let root = s;
+      while (root.branchOf && store.get(root.branchOf)) root = store.get(root.branchOf);
+      store.removeTree(root.id);
       return send(res, 200, { ok: true });
     }
     if (method === 'POST' && parts[2] === 'ask' && parts.length === 3) {
@@ -301,7 +300,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     return serveStatic(req, res, url);
   } catch (e) {

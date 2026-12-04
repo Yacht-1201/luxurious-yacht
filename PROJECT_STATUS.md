@@ -52,3 +52,10 @@ Nailoong Tech Unit · 第 48 隊 · 賽道二 AI for Trust & Safety
 | 自動測試 | 本機 Node 22 重跑 `npm test` 全數通過（acceptance 54、bedrock 21、learners 9、translate 18、supervisors 13、effect 13、report 13 等，learning.test.js 4 項，新增 anthropic.test.js 2 項）。另以 Chrome 與假 Anthropic 伺服器實際操作：頁首、對話標籤、AI 評量皆正確，無主控台錯誤。離線啟動選案頁列出 19 案 |
 
 交件前仍待團隊完成：以真實 API key 跑 `npm run check:live`、正式錄影、GitHub 連結與賽事提交（期限 2026-12-04 17:30）。`docs/ShieldLab_OnePager.pdf` 仍寫「支援 Bedrock 語意辨識」，需由原始檔更新後重新匯出。`test/ui-check.py`、`test/ui-bedrock.py` 仍假設 A/B 八案，A/B 移出後尚未更新。若以隧道網址開放試用，啟動時須設定 `SUPERVISOR_PINS`。
+
+## 2026-12-04 15:59｜前端動態升級
+
+- GSAP 3.13.0＋Lenis 1.3.4（CDN）＋原生 WebGL 背景，單一時鐘由 `motion-core.js` 管理；`?motion=off` 可一鍵關閉。
+- 已驗證：`npm test` 全數通過；`ui-random.py` 38 項、`ui-roles.py` 68 項通過；以本機提供的 GSAP／Lenis 檔案、軟體 WebGL 開啟動態實測（民眾首頁、演練頁、捲動）無頁面錯誤。
+- 既有問題（與本次修改無關，GitHub 最新版本身就失敗）：`ui-check.py` 仍假設 A/B 案例與舊選案流程、`ui-learning.py` 仍用舊登入流程，需改寫。
+- 未實測：附件鑑識掃描在有附件的案例上的實際畫面、手機觸控捲動手感。
