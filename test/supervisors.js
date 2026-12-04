@@ -67,6 +67,18 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
       assert.equal((await mkz('代號其他', '其他')).className, null);
       const list = (await z.call('GET', '/supervisors')).j.supervisors;
       assert.deepEqual(list.map((x) => x.group), ['D', 'A', 'B', 'C']);
+      // 同名＋同一位主管＝同一人：組別寫法不同、名字多空白或全形，都要認得
+      const wang = await mkz('王小明', 'A');
+      assert.equal((await mkz('王小明', 'a')).id, wang.id, '組別大小寫');
+      assert.equal((await mkz('王 小明', 'A')).id, wang.id, '名字中間多空白');
+      assert.equal((await mkz('王小明', '黃以寗班')).id, wang.id, '舊版用主管姓名當組別');
+      assert.notEqual((await mkz('王小明', 'B')).id, wang.id, '不同主管是不同人');
+      assert.notEqual((await mkz('王小明', '其他')).id, wang.id, '選「其他」且沒分班的是另一位');
+      // 先選「其他」、被主管認領後，下次選那位主管的班登入，仍是同一人
+      const lee = await mkz('李小華', '其他');
+      assert.equal((await z.call('POST', `/team/${lee.id}/owner`, { action: 'claim' }, as('s3'))).s, 200);
+      assert.equal((await mkz('李小華', 'B')).id, lee.id, '被認領後選該主管的班');
+      assert.equal((await mkz('李小華', '其他')).id, lee.id, '仍可用原本的組別登入');
     } finally { z.child.kill(); }
   });
   await test('依範圍檢視：我的班／未分班／全部，數字與名單一致', async () => {

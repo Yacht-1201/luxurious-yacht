@@ -856,3 +856,8 @@ h3 { font-size: 16px; margin: 0 0 6px; }
   .pstage .ps-body { padding: 12px 12px 8px; }
   .pstage .ps-say { margin-bottom: 36px; }
 }
+
+/* 能力成長統計表 */
+.growth-table tr.few td, .growth-table tr.few th { color: #7a8a8f; }
+.growth-table td.num, .growth-table th { white-space: nowrap; }
+.growth-table th.num, .growth-table td.num { text-align: end; }

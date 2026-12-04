@@ -379,5 +379,71 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
     }
   }
 
-  return { team, me, effect, report };
+  // ───────── 能力成長統計表 ─────────
+  // 依練習次數看平均分、合格率、五維達成率怎麼變，以及每位學員第一次 vs 最近一次。數字全部來自 /api/growth。
+  async function growth() {
+    const scope = getScope();
+    const d = await api(`/growth?scope=${scope}${demoQs()}`);
+    const sup = getSup();
+    const head = [supBar(sup), scopeTabs(d, scope)];
+    const intro = '學員每練一次，防詐能力有沒有變強？依「第幾次練習」整理平均分、合格率與五維能力達成率，並列出每位學員第一次與最近一次的比較。';
+    const sm = d.summary;
+    if (!sm.practiced) {
+      const why = realOnly() ? '「只看真實學員」目前沒有練習紀錄。' : scope === 'mine' ? '你的班還沒有練習紀錄。' : '這個範圍還沒有練習紀錄。';
+      return page('Growth', '能力成長', intro, ...head, realToggle(d), demoShowCard(d, `${why}想先看看成長統計表的樣子，可以直接看示範成果（虛構資料）。`));
+    }
+    const pctCell = (v, strong) => h('td', { class: 'num' }, v == null ? '—' : strong ? h('strong', null, `${Math.round(v)}%`) : `${Math.round(v)}%`);
+    const gainCell = (v) => h('td', { class: `num chg ${deltaClass(v)}` }, v == null ? '—' : signed(v));
+    const few = (n) => n < 5;
+    const attemptRows = d.byAttempt.map((a) => h('tr', { class: few(a.n) ? 'few' : null },
+      h('th', { scope: 'row' }, `第 ${a.attempt} 次`, few(a.n) ? h('span', { class: 'muted small' }, '（人數少）') : null),
+      h('td', { class: 'num' }, String(a.n)), h('td', { class: 'num' }, h('strong', null, String(a.mean))), gainCell(a.change),
+      h('td', { class: 'num' }, `${a.passRate}%`),
+      d.rubric.map((r) => pctCell(a.dims[r.key]))));
+    const dimRows = d.dimChange.map((x) => h('tr', null, h('th', { scope: 'row' }, x.label),
+      pctCell(x.first), pctCell(x.latest, true), gainCell(x.change), h('td', { class: 'num muted' }, String(x.n))));
+    const bestGain = (l) => {
+      const g = l.dims.filter((x) => x.first != null && x.latest != null).map((x) => ({ label: x.label, g: x.latest - x.first })).sort((a, b) => b.g - a.g)[0];
+      return l.attempts >= 2 && g && g.g > 0 ? `${g.label} +${g.g}%` : '—';
+    };
+    const learnerRows = d.learners.map((l) => h('tr', null,
+      h('th', { scope: 'row' }, h('a', { href: `#/team/${l.id}` }, l.name), l.demo ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '示範') : null,
+        l.className ? h('div', { class: 'muted small' }, `${l.className} 的班`) : null),
+      h('td', { class: 'num' }, String(l.attempts)), h('td', { class: 'num' }, String(l.first)), h('td', { class: 'num' }, String(l.latest)),
+      h('td', { class: 'num' }, String(l.best)), gainCell(l.change),
+      h('td', null, l.trend.length >= 2 ? C.spark({ values: l.trend, label: `${l.name} 歷次分數` }) : h('span', { class: 'muted small' }, '—')),
+      h('td', null, bestGain(l))));
+    const curvePts = d.byAttempt.map((a) => ({ y: a.mean, color: few(a.n) ? C.COLOR.warn : C.COLOR.teal, tip: `第 ${a.attempt} 次・平均 ${a.mean} 分・${a.n} 位學員` }));
+    const allDemo = d.demoCount > 0 && d.demoCount === sm.learnerCount;
+    return page('Growth', '能力成長', intro, ...head, realToggle(d),
+      allDemo ? h('div', { class: 'inline-callout warn' }, h('strong', null, '目前是虛構示範資料，不是真實成效。'), h('span', { class: 'muted small' }, ' 給評審看真實結果時，請勾選上方「只看真實學員」。')) : null,
+      h('section', { class: 'result-dash', 'aria-label': '能力成長摘要' },
+        h('div', { class: 'kpi-row five' },
+          tile(`${sm.withTwoPlus}/${sm.learnerCount}`, '練過 2 次以上的學員'),
+          tile(sm.firstMean == null ? '—' : `${sm.firstMean} → ${sm.latestMean}`, '第一次 → 最近平均分'),
+          tile(sm.change == null ? '—' : signed(sm.change), '平均成長（分）'),
+          tile(sm.firstPass == null ? '—' : `${sm.firstPass}% → ${sm.latestPass}%`, `合格率（${d.pass} 分以上）`),
+          tile(sm.withTwoPlus ? `${sm.improved}/${sm.withTwoPlus}` : '—', '分數進步的學員')),
+        curvePts.length >= 2 ? h('div', { class: 'dash-grid' }, card('第幾次練習的平均分', C.line({ points: curvePts, yMax: 100, width: 560, height: 220, threshold: { y: d.pass, label: `合格 ${d.pass}` }, xLabel: '第幾次正式練習', label: '能力成長曲線' }), `虛線＝合格線 ${d.pass} 分；橘點＝練到該次的學員少於 5 位`, true)) : null),
+      h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '防詐能力成長統計表')),
+        h('p', { class: 'muted small' }, `平均分為核心分（滿分 100）；「較第 1 次」＝該次平均減第 1 次平均；五維欄位為達成率。共 ${sm.sessions} 次正式練習。`),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table growth-table' },
+          h('thead', null, h('tr', null, ['練習次序', '學員數', '平均分', '較第 1 次', '合格率', ...d.rubric.map((r) => r.label)].map((t, i) => h('th', { scope: 'col', class: i ? 'num' : null }, t)))),
+          h('tbody', null, attemptRows)))),
+      sm.withTwoPlus ? h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '五維能力：第一次 → 最近一次')),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table growth-table' },
+          h('thead', null, h('tr', null, ['能力', '第一次', '最近一次', '變化', '人數'].map((t, i) => h('th', { scope: 'col', class: i ? 'num' : null }, t)))),
+          h('tbody', null, dimRows))),
+        h('p', { class: 'muted small' }, '只含練過 2 次以上、兩次都有五維評分的學員。')) : null,
+      h('section', { class: 'card learning-panel' },
+        h('div', { class: 'panel-head' }, h('h2', null, '每位學員的成長')),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table growth-table' },
+          h('thead', null, h('tr', null, ['學員', '次數', '第一次', '最近', '最佳', '成長', '歷次分數', '進步最多的能力'].map((t, i) => h('th', { scope: 'col', class: i >= 1 && i <= 5 ? 'num' : null }, t)))),
+          h('tbody', null, learnerRows)))),
+      h('details', { class: 'fold-section' }, h('summary', null, '怎麼看這些數字'), h('ul', { class: 'caveats' }, d.notes.map((n) => h('li', null, n)))));
+  }
+
+  return { team, me, effect, report, growth };
 };
