@@ -1026,18 +1026,18 @@
 
   const inheritedCount = (s) => s.turns.filter((t) => t.inherited).length;
 
-  // 已取得資訊的證據儀表：只統計「已經取得」的項目，不會透露還有幾項沒問到
+  // 已取得資訊的資訊欄：只統計「已經取得」的項目，不會透露還有幾項沒問到
   function meterEl(obtained) {
     const c = { corroborated: 0, self_report: 0, no_evidence: 0 };
     obtained.forEach((o) => { c[o.state] += 1; });
-    const label = `有佐證 ${c.corroborated}、客戶自述 ${c.self_report}、客戶表示無佐證 ${c.no_evidence}`;
+    const label = `客戶已提供證據 ${c.corroborated}、客戶自述 ${c.self_report}、客戶無證據 ${c.no_evidence}`;
     return h('div', null,
       h('div', { class: 'meter', role: 'img', 'aria-label': obtained.length ? label : '還沒有資料' },
         ['corroborated', 'self_report', 'no_evidence'].filter((k) => c[k] > 0).map((k) => h('div', { class: `seg ${k}`, style: `flex:${c[k]} 1 0` }))),
       h('div', { class: 'legend' },
-        h('span', { class: 'corroborated' }, h('i'), `有佐證 ${c.corroborated}`),
+        h('span', { class: 'corroborated' }, h('i'), `客戶已提供證據 ${c.corroborated}`),
         h('span', { class: 'self_report' }, h('i'), `客戶自述 ${c.self_report}`),
-        h('span', { class: 'no_evidence' }, h('i'), `無佐證 ${c.no_evidence}`)));
+        h('span', { class: 'no_evidence' }, h('i'), `客戶無證據 ${c.no_evidence}`)));
   }
 
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -1348,7 +1348,7 @@
       if (last && !last.inherited) speakTurn(last, s.persona);
     }
 
-    // 側欄：證據儀表 + 已取得資訊 + 提交判斷
+    // 側欄：資訊欄 + 已取得資訊 + 提交判斷
     const clueList = s.obtained.length
       ? h('ul', { class: 'clue-list' }, s.obtained.map((c) =>
         h('li', { class: incremental && !prevClues.has(c.title) ? 'new' : null },
@@ -1402,7 +1402,7 @@
     });
 
     const side = h('aside', { class: 'side' },
-      h('section', { class: 'card', 'aria-label': '證據儀表' }, h('h2', null, '證據儀表'), meterEl(s.obtained)),
+      h('section', { class: 'card', 'aria-label': '資訊欄' }, h('h2', null, '資訊欄'), meterEl(s.obtained)),
       h('section', { class: 'card', 'aria-label': '已取得資訊' }, h('h2', null, '已取得的資訊'), clueList),
       h('section', { class: 'card', 'aria-label': '提交判斷' }, h('h2', null, '提交判斷'),
         h('p', { class: 'muted small', style: 'margin:0' }, '覺得資訊足夠了，就選擇下一步並寫一句理由。'), decisionForm));
@@ -1506,7 +1506,7 @@
       });
     }
     const corro = fb.obtained.filter((o) => o.state === 'corroborated').length;
-    text(`提問 ${fb.turnCount} 輪｜取得資訊 ${fb.obtained.length} 項｜有佐證 ${corro} 項`, W / 2, 1270, 30, '#c4d5e0', '500');
+    text(`提問 ${fb.turnCount} 輪｜取得資訊 ${fb.obtained.length} 項｜已提供證據 ${corro} 項`, W / 2, 1270, 30, '#c4d5e0', '500');
     text('虛構訓練情境｜臺大 × 華南金融科技黑客松', W / 2, 1315, 24, '#7f9bb0', '500');
     c.toBlob((blob) => {
       if (!blob) { toast('產生成績卡失敗，請再試一次。'); return; }
@@ -1626,7 +1626,7 @@
       h('div', null,
         h('h2', { style: 'margin:0 0 10px;color:#fff' }, `獲得徽章 ${ev.badges.length} 枚`),
         ev.badges.length ? h('div', { class: 'badge-row' }, ev.badges.map(badgeEl))
-          : h('p', { class: 'no-badge' }, '這一局還沒有拿到徽章。多問幾個具體的問題、要求佐證，再試一次。')));
+          : h('p', { class: 'no-badge' }, '這一局還沒有拿到徽章。多問幾個具體的問題、請客戶提供證據，再試一次。')));
 
     const truth = h('section', { class: 'card truth-card', 'aria-label': '案情真相' },
       h('h3', null, `案情真相：${fb.caseReveal.title}`),
@@ -1682,7 +1682,7 @@
           h('span', null, '可以這樣問：', h('q', null, regretPick.suggestedQuestion)),
           h('button', { class: 'btn small', type: 'button', onclick: () => forkFrom(s, 'END', regretPick.suggestedQuestion) }, '用這句補問，看看結果')),
         regretPick.quote ? h('div', { style: 'margin-top:6px' }, h('button', { class: 'linklike', type: 'button', onclick: () => forkFrom(s, regretPick.quote.turnId) }, `回到第 ${regretPick.quote.n} 輪，換個問法重問 →`)) : null,
-      ] : [h('h3', null, '沒有留下待查證的事'), h('p', { class: 'muted small', style: 'margin:0' }, '該問的都問到了，也都有佐證。')]);
+      ] : [h('h3', null, '沒有留下待查證的事'), h('p', { class: 'muted small', style: 'margin:0' }, '該問的都問到了，也都有證據。')]);
     const moments = h('div', { class: 'moments' }, best, regret);
 
     // 回放時間軸
@@ -1722,7 +1722,7 @@
         h('div', { class: 'muted small' }, o.summary),
         quoteBox(o.quote),
         o.corroboratedBy.map((c) => h('div', null,
-          h('div', { class: 'small muted', style: 'margin-top:8px' }, `之後由「${c.title}」提供佐證：`), quoteBox(c.quote, { label: '看佐證原句' }))),
+          h('div', { class: 'small muted', style: 'margin-top:8px' }, `之後由「${c.title}」提供證據：`), quoteBox(c.quote, { label: '看證據原句' }))),
         attachButtons(o.attachments))) : [h('p', { class: 'empty' }, '你沒有向客戶問到任何資訊就提交了判斷。')];
 
     const lastN = s.turns.length;
@@ -1734,7 +1734,7 @@
         h('div', { class: 'suggest' },
           h('span', null, '可以追問：', h('q', null, p.suggestedQuestion)),
           h('button', { class: 'btn small', type: 'button', onclick: () => forkFrom(s, 'END', p.suggestedQuestion) }, '用這句補問，看看結果')))) :
-      [h('p', { class: 'empty' }, '所有項目都已問到並取得佐證。')];
+      [h('p', { class: 'empty' }, '所有項目都已問到，也都有證據。')];
 
     const branchSec = s.branches.length ? h('section', { class: 'section' },
       h('h2', null, '重練分支', h('span', { class: 'count' }, s.branches.length)),
@@ -1766,7 +1766,7 @@
       h('section', { class: 'section', style: 'margin-top:0' }, timeline),
       summary, s.public ? null : coach.root, s.public ? publicTipsCard() : null,
       h('section', { class: 'section' }, h('h2', null, '你取得的資訊', h('span', { class: 'count' }, fb.obtained.length)),
-        h('p', { class: 'muted small', style: 'margin:-4px 0 10px' }, '「客戶自述」只是客戶說的；「有佐證可核對」代表有資料可以對照。櫃員問過，或只在理由裡猜到，都不算取得。'),
+        h('p', { class: 'muted small', style: 'margin:-4px 0 10px' }, '「客戶自述」只是客戶嘴巴說的；「客戶已提供證據」代表有資料可以對照；「客戶無證據」代表客戶說拿不出資料。問了但客戶沒回答，或只在理由裡猜到，都不算取得。'),
         h('div', { class: 'fb-grid' }, gotList)),
       h('section', { class: 'section' }, h('h2', null, '仍待查證', h('span', { class: 'count' }, fb.pending.length)),
         h('div', { class: 'fb-grid' }, pendList)),
@@ -1791,7 +1791,7 @@
       if (animate) {
         zone.classList.add('reveal-in');
         countUp(scoreNum, ev.score);
-        if (ev.level === 'fit') burst(hero);
+        if (ev.level === 'fit' && !ev.noQuestions) burst(hero);
         (aftermathCard || hero).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       } else {
         scoreNum.textContent = String(ev.score);

@@ -242,6 +242,21 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       const s2 = await api.start('B');
       assert.equal((await api.decide(s2.id, 'pause', '還沒有任何佐證，先補查。')).json.feedback.evaluation.level, 'weak');
     });
+    await test('一句都沒問就結案：不論哪個處置、哪個案例，一律 0 分、0 星、沒有徽章與加分', async () => {
+      for (const cid of ['A', 'B']) {
+        for (const choice of ['continue', 'pause', 'police']) {
+          const s = await api.start(cid);
+          const r = await api.decide(s.id, choice, '先依目前看到的狀況處理這筆。');
+          assert.equal(r.status, 200, r.text);
+          const ev = r.json.feedback.evaluation;
+          assert.equal(ev.score, 0, `${cid}/${choice} 分數`); assert.equal(ev.stars, 0); assert.equal(ev.coreScore, 0);
+          assert.equal(ev.badges.length, 0); assert.equal(ev.scoreSpeed + ev.scorePatience + ev.scoreBonus + ev.scoreReason, 0);
+          assert.ok(ev.noQuestions && /一律 0 分/.test(ev.explain));
+        }
+      }
+      const s = await api.start('A'); await api.ask(s.id, '現在有沒有人指示你操作？');
+      assert.ok((await api.decide(s.id, 'police', '客戶說有人正在電話中催他匯款。')).json.feedback.evaluation.score > 0, '有提問就照常計分');
+    });
     await test('輸入驗證：空白、過長、理由太短、結案後再問', async () => {
       const s = await api.start('A');
       assert.equal((await api.call('POST', `/sessions/${s.id}/ask`, { text: '   ' })).status, 400);
