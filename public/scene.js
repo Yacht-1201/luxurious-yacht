@@ -191,17 +191,43 @@
   <path d="M590 40 V28 M590 40 L${q.level >= 2 ? '584 50' : '598 44'}" stroke="#0e2a3d" stroke-width="2.4" stroke-linecap="round"/>
   <rect x="${Q0 - 28}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/><rect x="${postR}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/>
   <path d="M${Q0 - 26} 96 Q${(Q0 - 26 + postR + 2) / 2} 110 ${postR + 2} 96" stroke="#c0503f" stroke-width="3" fill="none"/>
-  ${q.people}
-  ${personSvg(look, expr, patience)}
-  <rect x="330" y="30" width="236" height="112" fill="url(#glass)"/>
-  <path d="M350 142 L398 30 M392 142 L432 30" stroke="#fff" stroke-opacity=".28" stroke-width="10"/>
-  <rect y="140" width="640" height="60" fill="#0e2a3d"/>
+  <g class="sc-queue">${q.people}</g>
+  <g class="sc-cust">${personSvg(look, expr, patience)}</g>
+  <g class="sc-glass"><rect x="330" y="30" width="236" height="112" fill="url(#glass)"/>
+  <path d="M350 142 L398 30 M392 142 L432 30" stroke="#fff" stroke-opacity=".28" stroke-width="10"/></g>
+  <g class="sc-front"><rect y="140" width="640" height="60" fill="#0e2a3d"/>
   <rect y="140" width="640" height="6" fill="#235a7d"/>
   <rect x="500" y="130" width="52" height="10" rx="2" fill="#f4f7f9"/><rect x="506" y="124" width="46" height="8" rx="2" fill="#dfe8ee"/>
   <rect x="300" y="156" width="100" height="26" rx="5" fill="#f5a524"/>
   <text x="350" y="174" text-anchor="middle" font-size="13" font-weight="700" fill="#3b2600" font-family="sans-serif">櫃員（你）</text>
+  </g>
   ${q.bubble}
 </svg>`;
   }
-  window.Scene = { svg, expressionOf, waitLevel, levelOf, label: (expr) => LABEL[expr] || LABEL.calm, LABEL };
+  // enhance(container, { expression, patience })：滑鼠微視差（排隊人群、玻璃反光、櫃台前景分層移動），
+  // 表情改變時把緊張度送給 WebGL 背景（只用公開的表情與耐心值，不碰案情），並讓怒氣符號、氣泡彈出。
+  // SVG 之後被重畫（innerHTML）也沒關係：視差用容器上的 CSS 變數，分層由 style.css 套用。
+  function enhance(container, state = {}) {
+    if (!container) return;
+    const M = window.ShieldMotion; const gsap = window.gsap;
+    const prev = container.dataset.expr;
+    container.dataset.expr = state.expression || '';
+    try { window.dispatchEvent(new CustomEvent('shield:tension', { detail: { expression: state.expression, patience: state.patience } })); } catch { /* 無 CustomEvent 也不影響 */ }
+    if (!M || !M.enabled || !gsap) return;
+    if (!container.dataset.parallax) {
+      container.dataset.parallax = '1';
+      const p = { x: 0, y: 0 };
+      const apply = () => { container.style.setProperty('--px', p.x.toFixed(3)); container.style.setProperty('--py', p.y.toFixed(3)); };
+      const xTo = gsap.quickTo(p, 'x', { duration: 0.6, ease: 'power3.out', onUpdate: apply });
+      const yTo = gsap.quickTo(p, 'y', { duration: 0.6, ease: 'power3.out', onUpdate: apply });
+      container.addEventListener('pointermove', (e) => { const r = container.getBoundingClientRect(); xTo((e.clientX - r.left) / r.width - 0.5); yTo((e.clientY - r.top) / r.height - 0.5); });
+      container.addEventListener('pointerleave', () => { xTo(0); yTo(0); });
+    }
+    if (prev && prev !== state.expression) {
+      try {
+        gsap.from(container.querySelectorAll('.floaty, .steam, .sc-cust'), { scale: 0.85, transformOrigin: '50% 100%', duration: 0.7, ease: 'elastic.out(1, 0.45)', clearProps: 'transform' });
+      } catch { /* 動畫失敗不影響場景 */ }
+    }
+  }
+  window.Scene = { svg, expressionOf, waitLevel, levelOf, enhance, label: (expr) => LABEL[expr] || LABEL.calm, LABEL };
 })();

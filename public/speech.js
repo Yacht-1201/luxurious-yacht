@@ -17,6 +17,17 @@
     if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', loadVoices);
   }
 
+  // 語音能量：送給 motion-core（WebGL 背景與輸入框旁的聲波指示器）。只是視覺效果，失敗不影響語音。
+  const energy = (v, release) => { try { window.dispatchEvent(new CustomEvent('shield:speech', { detail: { energy: v, release: Boolean(release) } })); } catch { /* 忽略 */ } };
+  let envTimer = null;
+  function envelope(mood) {
+    clearInterval(envTimer);
+    const base = mood === '趕時間' ? 0.75 : mood === '緊張' ? 0.6 : 0.45;
+    const rate = mood === '趕時間' ? 90 : 130;
+    envTimer = setInterval(() => energy(base * (0.55 + 0.45 * Math.random())), rate);
+  }
+  function quiet() { clearInterval(envTimer); envTimer = null; energy(0, true); }
+
   function voiceFor(tag) {
     const norm = (v) => String(v.lang || '').replace('_', '-').toLowerCase();
     const want = tag.toLowerCase();
@@ -44,11 +55,14 @@
     if (v) u.voice = v;
     u.rate = mood === '趕時間' ? 1.2 : mood === '緊張' ? 0.95 : 1;
     u.pitch = mood === '緊張' ? 1.12 : 1;
+    u.onstart = () => envelope(mood);
+    u.onboundary = () => energy(mood === '趕時間' ? 1 : 0.85);
+    u.onend = quiet; u.onerror = quiet;
     synth.speak(u);
     return true;
   }
 
-  function stop() { if (synth) synth.cancel(); }
+  function stop() { if (synth) synth.cancel(); quiet(); }
 
   // 語音輸入：onText(目前辨識到的整段文字, 是否已定稿)；onEnd(錯誤代碼或 null)
   function listen({ lang, onText, onEnd }) {
@@ -66,11 +80,12 @@
         text += e.results[i][0].transcript;
         if (e.results[i].isFinal) final = true;
       }
+      energy(final ? 0.4 : 0.55 + 0.45 * Math.random());
       onText(text, final);
     };
     rec.onerror = (e) => { failed = e.error || 'error'; };
-    rec.onend = () => onEnd(failed);
-    try { rec.start(); } catch { onEnd('error'); return null; }
+    rec.onend = () => { quiet(); onEnd(failed); };
+    try { rec.start(); energy(0.25); } catch { onEnd('error'); return null; }
     return rec;
   }
 

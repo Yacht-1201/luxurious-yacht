@@ -182,6 +182,7 @@
     document.getElementById('doc-title').textContent = att.title;
     document.getElementById('doc-frame').src = att.url;
     d.showModal();
+    if (window.ShieldMotion) window.ShieldMotion.xray(d); // 純視覺 HUD，不碰 sandbox 的 iframe
   }
   document.getElementById('doc-close').addEventListener('click', () => document.getElementById('doc-dialog').close());
   document.getElementById('doc-dialog').addEventListener('close', () => { document.getElementById('doc-frame').src = 'about:blank'; });
@@ -493,7 +494,7 @@
           h('span', null, `你有一個${s.status === 'finished' ? '已結案' : '進行中'}的演練（${s.caseLabel}${s.branchOf ? '・重練分支' : ''}）。`),
           h('span', null,
             h('button', { class: 'btn small', type: 'button', onclick: () => go(`#/s/${s.id}`) }, s.status === 'finished' ? '查看結果' : '繼續演練'), ' ',
-            h('button', { class: 'btn small ghost dark', type: 'button', onclick: restart }, '重新開始')));
+            h('button', { class: 'btn small ghost dark', type: 'button', onclick: restart }, '清除並重新開始')));
       } catch { localStorage.removeItem(LS_KEY); }
     }
     if (seq !== routeSeq) return;
@@ -976,20 +977,16 @@
   const views = window.shieldLabViews({ h, api, go, startCase, getLearner });
   const teamViews = window.shieldTeamViews({ h, api, go, getSup, supLogout, supervisorLogin });
 
-  // 重新開始／選擇下一個情境：只是回到選案頁，不會刪除任何已結案的成績與重練紀錄。
-  // 只有「還沒結案」的對話會被放棄（結案前本來就沒有成績）。
   async function restart() {
-    const id = (location.hash.match(/^#\/s\/([^/?]+)/) || [])[1] || localStorage.getItem(LS_KEY);
+    const id = localStorage.getItem(LS_KEY);
+    const hasSession = Boolean(id);
+    if (hasSession && !confirm('重新開始會清除目前的對話、已取得的資訊、處置，以及所有重練分支。確定嗎？')) return;
     if (id) {
-      let s = null;
-      try { s = await api(`/sessions/${id}`); } catch { /* 找不到就當作已經沒有 */ }
-      if (s && s.status !== 'finished') {
-        if (!confirm('這一場還沒結案，重新開始會放棄目前的對話（已結案的成績不受影響）。確定嗎？')) return;
-        try { await api(`/sessions/${s.id}`, { method: 'DELETE' }); }
-        catch (error) { if (!/找不到|已結案/.test(error.message)) { toast(error.message); return; } }
-      }
+      try { await api(`/sessions/${id}`, { method: 'DELETE' }); }
+      catch (error) { if (!error.message.includes('找不到')) { toast(error.message); return; } }
     }
     localStorage.removeItem(LS_KEY);
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('revealed.')) sessionStorage.removeItem(k); // 只清揭曉紀錄，不要把登入身分一起清掉
     const home = role() === 'public' ? '#/public' : '#/';
     if (location.hash === home || (home === '#/' && location.hash === '')) route(); else location.hash = home;
   }
@@ -1038,9 +1035,10 @@
     let all = false;
     function paint() {
       const list = all ? hints : hints.slice(0, SHOW);
-      body.replaceChildren(...list.map((x, i) => h('div', { class: 'hint-item' },
+      // replaceChildren 會把 null 當成文字「null」顯示，所以先濾掉
+      body.replaceChildren(...[...list.map((x, i) => h('div', { class: 'hint-item' },
         h('div', { class: 'hint-topic' }, h('b', null, `${i + 1}. ${x.topic}`)))),
-      hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null);
+      hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null].filter(Boolean));
     }
     if (!stale) paint();
     return h('details', { class: 'hint-box', open: !stale && hints.length ? true : null },
@@ -1227,6 +1225,7 @@
     const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look, wait: waitSec(), grumble: s.timer && s.timer.flow ? s.timer.flow.grumbleSec : null };
     const expr = window.Scene.expressionOf(p.mood, p.patience);
     const scene = sceneEl(sceneOpts);
+    if (window.Scene.enhance) window.Scene.enhance(scene, { expression: expr, patience: p.patience });
     const moodTag = h('span', { class: `mood-tag ${expr}` }, `客戶看起來：${window.Scene.label(expr)}`);
     const opts = drillOptions(s);
 
@@ -1427,6 +1426,7 @@
       submit.disabled = true;
       try {
         await api(`/sessions/${s.id}/decision`, { method: 'POST', body: { choice, rationale: rationale.value, review: choice === 'pause' ? review.value : undefined } });
+        if (window.ShieldMotion) window.ShieldMotion.emit('shield:shockwave', { choice });
         if (activeRoute !== routeSeq) return;
         if (s.branchOf) go(`#/compare/${s.branchOf}/${s.id}`); else go(`#/s/${s.id}`);
       } catch (ex) { err.textContent = ex.message; } finally { submit.disabled = false; }
@@ -1808,13 +1808,15 @@
         transcript),
       h('div', { class: 'share-row' },
         h('button', { class: 'btn accent', type: 'button', id: 'card-btn', onclick: () => downloadCard(fb) }, '⬇ 下載成績卡（PNG）'),
-        h('button', { class: 'btn ghost dark', type: 'button', onclick: restart }, '選擇下一個情境')),
+        h('button', { class: 'btn ghost dark', type: 'button', onclick: restart }, '重新開始，選另一個案例')),
     ].filter(Boolean);
     zoneKids.forEach((k, i) => k.style.setProperty('--i', String(i)));
     const zone = h('div', { class: 'reveal-zone', hidden: true }, zoneKids);
 
     function doReveal({ animate }) {
       zone.hidden = false;
+      // 案情已揭曉：這時才把案例的真實風險送給背景（進行中不洩漏）
+      if (window.ShieldMotion) window.ShieldMotion.emit('shield:risk', { level: { risk: 0.95, uncertain: 0.55, normal: 0.12 }[fb.category] ?? 0.3 });
       if (!s.public) coach.load();
       dash.load();
       revealBtn.hidden = true;
@@ -1919,6 +1921,7 @@
   async function route() {
     const mine = routeSeq + 1;
     await routeCore();
+    if (mine === routeSeq && window.ShieldMotion) window.ShieldMotion.afterRender();
     // 保險：任何分支若沒畫出東西，不要留下空白頁
     if (mine === routeSeq && !$app.firstChild) {
       put(h('div', { class: 'card' }, h('h2', null, '這個頁面沒有顯示內容'), h('p', null, '請按「重新載入」。若仍然空白，請把網址和你目前的身分（民眾、學員或主管）告訴負責人。'),
@@ -1927,6 +1930,7 @@
   }
   async function routeCore() {
     const seq = ++routeSeq;
+    if (window.ShieldMotion) window.ShieldMotion.emit('shield:route', { hash: location.hash });
     speech.stop();
     clear($app);
     put(h('div', { class: 'loading' }, '載入中…'));
