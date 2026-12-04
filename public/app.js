@@ -24,7 +24,7 @@
     return e;
   }
   // 主管身分：登入後存在 sessionStorage（關閉分頁就登出）。主管功能的路徑在第一次呼叫前先要求選名字（和 PIN）。
-  const SUP_PATH = /^\/(team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|report|export)(\/|\?|$)/;
+  const SUP_PATH = /^\/(growth|team|analytics|history|research|drafts|tasks|reset-demo|threat-feed|demo-data|supervisor|effect|report|export)(\/|\?|$)/;
   const getSup = () => { try { return JSON.parse(sessionStorage.getItem('sl.sup') || 'null'); } catch { return null; } };
   const supLogout = () => { sessionStorage.removeItem('sl.sup'); sessionStorage.removeItem('sl.pin'); if (sessionStorage.getItem('sl.role') === 'supervisor') sessionStorage.removeItem('sl.role'); };
   let supPrompt = null;
@@ -705,12 +705,12 @@
   const NAV = [
     ['#/public', '民眾體驗', ['public']], ['#/intel', '防詐情報', ALL_ROLES],
     ['#/', '情境演練', ['learner']], ['#/me', '我的成績', ['learner']],
-    ['#/team', '學員成果', ['supervisor']], ['#/effect', '成效估算', ['supervisor']], ['#/report', '班級週報', ['supervisor']],
+    ['#/team', '學員成果', ['supervisor']], ['#/growth', '能力成長', ['supervisor']], ['#/effect', '成效估算', ['supervisor']], ['#/report', '班級週報', ['supervisor']],
     ['#/organization', '組織能力', ['supervisor']],
     ['#/learning', '教材工作臺', ['learner', 'supervisor']],
   ];
   const ROLE_NAME = { public: '民眾', learner: '學員', supervisor: '主管' };
-  const NEED = { me: ['learner'], team: ['supervisor'], effect: ['supervisor'], report: ['supervisor'], organization: ['supervisor'], learning: ['learner', 'supervisor'] };
+  const NEED = { me: ['learner'], team: ['supervisor'], effect: ['supervisor'], growth: ['supervisor'], report: ['supervisor'], organization: ['supervisor'], learning: ['learner', 'supervisor'] };
   function renderNav() {
     const r = role();
     const wrap = document.querySelector('.work-nav .wrap');
@@ -1902,7 +1902,7 @@
     window.scrollTo(0, 0);
     try {
       const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
-      const active = ['organization', 'learning', 'team', 'effect', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
+      const active = ['organization', 'learning', 'team', 'effect', 'growth', 'report', 'me'].includes(parts[0]) ? parts[0] : '';
       refreshChrome();
       const navKey = parts[0] === 'intel' ? 'intel' : parts[0] === 'public' ? 'public' : active || (parts[0] === '' ? '' : '');
       for (const link of document.querySelectorAll('.work-nav a')) {
