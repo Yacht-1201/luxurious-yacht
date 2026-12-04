@@ -915,7 +915,7 @@
           h('div', { class: 'pub-list' }, data.scenarios.map((sc) => h('a', { class: 'pub-item', href: `#/public/${sc.id}`, 'data-id': sc.id }, h('strong', null, sc.title), h('span', { class: 'muted small' }, sc.tag))))),
         h('section', { class: 'card pub-card', id: 'pub-teller-card' },
           h('div', { class: 'tag' }, '體驗二'), h('h2', null, '🏦 換你當銀行櫃員'),
-          h('p', null, '客人來櫃檯辦轉帳，你負責問清楚。問對問題才拿得到資訊，最後決定要不要放款。看看櫃員每天在做的事。客人可能被騙，也可能完全正常。'),
+          h('p', null, '民眾向你辦理臨櫃轉帳，你負責挖掘潛在詐騙風險。試著成為客戶的最後一道防線'),
           h('div', { class: 'pub-list' },
             h('button', { class: 'pub-item', type: 'button', id: 'pub-random', onclick: () => startPublic('RANDOM') }, h('strong', null, '🎲 隨機客戶'), h('span', { class: 'muted small' }, '系統隨機抽一位客人')),
             data.tellerCases.map((c) => h('button', { class: 'pub-item', type: 'button', 'data-case': c.id, onclick: () => startPublic(c.id) }, h('strong', null, c.label.replace(/^案例 C\d+：/, '')), h('span', { class: 'muted small' }, '固定情境')))),
