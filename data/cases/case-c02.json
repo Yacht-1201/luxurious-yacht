@@ -111,6 +111,7 @@
     },
     {
       "id": "C02_PURPOSE",
+      "said": {"partial": ["投資"], "deeper": "用途的細節：錢匯過去之後會怎麼樣"},
       "keyClue": false,
       "title": "客戶說明的匯款用途",
       "pendingTitle": "匯款用途為何",

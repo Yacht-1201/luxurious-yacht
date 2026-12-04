@@ -44,6 +44,26 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
       assert.ok(total >= 60, `只測了 ${total} 個方向`);
       assert.deepEqual(stuck, [], `貼上方向卻沒算問到：\n${stuck.join('\n')}`);
     });
+    await test('提示會看客戶說過的話：開場已講完的不再提示、只講表面的改成往深一層問；開局至少 3 個方向', async () => {
+      const { getCase } = require('../lib/cases');
+      const list = (await call('GET', '/cases')).j; const ids = (list.cases || list).map((c) => c.id);
+      const few = [];
+      for (const cid of ids) {
+        const s = await begin(cid); const topics = (s.hints || []).map((h) => h.topic);
+        if (topics.length < Math.min(3, getCase(cid).clues.length)) few.push(`${cid}（${topics.length} 個）`);
+        for (const c of getCase(cid).clues) {
+          const full = (c.said && c.said.full) || [];
+          if (full.some((w) => getCase(cid).opening.includes(w))) assert.ok(!topics.includes(c.pendingTitle || c.title), `${cid} 開場已講完「${c.title}」卻還在提示`);
+        }
+      }
+      assert.deepEqual(few, [], `開局提示太少：${few.join('、')}`);
+      const c10 = (await begin('C10')).hints.map((h) => h.topic);
+      assert.ok(!c10.includes('匯款用途為何'), `C10 開場已說是頭期款：${c10.join('｜')}`);
+      const c02 = (await begin('C02')).hints.map((h) => h.topic);
+      assert.ok(c02.includes('用途的細節：錢匯過去之後會怎麼樣') && !c02.includes('匯款用途為何'), `C02 開場只說「投資」，要改成追問細節：${c02.join('｜')}`);
+      const c01 = (await begin('C01')).hints.map((h) => h.topic);
+      assert.ok(c01.includes('匯款用途為何'), 'C01 開場沒說用途，維持原本的提示');
+    });
     await test('問到案情之外：標示 fallback，連續卡住時換不同方向', async () => {
       const { id } = await begin('C01');
       const a = last(await ask(id, '你今天有吃飯嗎')); const b = last(await ask(id, '你最喜歡什麼顏色'));
@@ -76,7 +96,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
         const file = path.join(ROOT, 'data', 'cases', `case-${c.id.toLowerCase()}.json`);
         if (!require('node:fs').existsSync(file)) continue; // 種子案例沒有獨立檔案，只做上面的通用檢查
         const def = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
-        const titles = new Set(def.clues.map((k) => k.pendingTitle || k.title));
+        const titles = new Set(def.clues.flatMap((k) => [k.pendingTitle || k.title, k.said && k.said.deeper].filter(Boolean)));
         for (const h of hs) { assert.ok(titles.has(h.topic), `${c.id} 方向不是案例的待確認標題：${h.topic}`); assert.match(h.topic, /是否|為何|為什麼|是誰|能否|有無|怎麼|為什麼/, `${c.id} 方向要是疑問句：${h.topic}`); }
         for (const clue of def.clues) {
           const specifics = [...String(clue.disclosure).matchAll(/「([^」]+)」|([0-9一二三四五六七八九十百千萬]{2,}[元萬期天日%])/g)].map((m) => m[1] || m[2]);
