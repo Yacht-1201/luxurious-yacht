@@ -128,6 +128,7 @@ async function api(req, res, url) {
         const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
         const known = new Set(store.learners().map((l) => l.id));
         const marked = team.markSynthetic(ids.filter((id) => known.has(id))) + team.markSyntheticByName();
+        team.applyDisplayNames();
         return send(res, 200, { marked, unknown: ids.filter((id) => !known.has(id)), demoLearners: team.demoLearnerCount() });
       }
       if (action === 'seed') return send(res, 200, await demo.seed());
@@ -326,6 +327,8 @@ if (require.main === module) {
     // 有設定 Supabase 時，先把雲端存檔讀回來再開放連線
     const loaded = await store.init();
     const fixed = team.markSyntheticByName();
+    const renamed = team.applyDisplayNames();
+    if (renamed) console.log(`已把 ${renamed} 位合成示範學員改用虛構顯示姓名（登入姓名、ID、PIN、分班與紀錄不變）。`);
     if (fixed) console.log(`已把 ${fixed} 位姓名以「（示範）」開頭、漏標的學員補上合成資料標記（demo）。`);
     server.listen(PORT, HOST, () => {
       const st = llm.status();

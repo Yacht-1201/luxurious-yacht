@@ -205,9 +205,9 @@ async function boot(port, extra = {}) {
     try {
       const rows = async (u) => (await s.call('GET', u)).j.learners;
       const names = async (u) => (await rows(u)).map((l) => l.name);
-      const row09 = (await rows('/growth?scope=all&demo=include')).find((l) => l.name === '（示範）曲線驗收09');
-      assert.ok(row09 && row09.attempts === 3 && row09.demo === true, '不勾選：看得到 09 的三筆紀錄，且標示為示範');
-      assert.ok((await rows('/effect?scope=all&demo=include')).some((l) => l.name === '（示範）曲線驗收09'), '成效估算不勾選：看得到 09');
+      const row09 = (await rows('/growth?scope=all&demo=include')).find((l) => l.name === '劉采蓁');
+      assert.ok(row09 && row09.attempts === 3 && row09.demo === true, '不勾選：看得到 09（顯示為劉采蓁）的三筆紀錄，且標示為示範');
+      assert.ok((await rows('/effect?scope=all&demo=include')).some((l) => l.name === '劉采蓁'), '成效估算不勾選：看得到 09');
       const real = await names('/growth?scope=all&demo=exclude');
       assert.deepEqual([...real].sort(), ['沒有前綴的合成', '真實同學'].sort(), '勾選後：學員列排除所有（示範）學員');
       const g = (await s.call('GET', '/growth?scope=all&demo=exclude')).j;
@@ -218,9 +218,9 @@ async function boot(port, extra = {}) {
       assert.ok(!e.learners.some((l) => /示範/.test(l.name)) && e.demoCount === 0);
       const csv = async (q) => (await fetch(`http://localhost:3435/api/export/learners?scope=all&demo=${q}`)).text();
       const csvExc = await csv('exclude');
-      assert.ok(!csvExc.includes('曲線驗收'), 'CSV 勾選後排除');
+      assert.ok(!(csvExc.includes('曲線驗收') || csvExc.includes('劉采蓁') || csvExc.includes('楊柏叡')), 'CSV 勾選後排除');
       const csvInc = await csv('include');
-      assert.ok(csvInc.includes('曲線驗收09') && csvInc.includes('示範'), 'CSV 不勾選：看得到，且標示「示範」');
+      assert.ok(csvInc.includes('劉采蓁') && csvInc.includes('示範'), 'CSV 不勾選：看得到，且標示「示範」');
       // 管理員用 ID 補標（沒有前綴的那位）
       const r = await s.call('POST', '/demo-data', { action: 'mark', ids: [ids['沒有前綴的合成'], 'L-nope'] });
       assert.equal(r.s, 200); assert.deepEqual(r.j.unknown, ['L-nope']);
@@ -230,6 +230,41 @@ async function boot(port, extra = {}) {
       const n12 = (await s.call('POST', '/learners', { name: '（示範）曲線驗收12', group: 'A' })).j.id; await play(n12);
       assert.ok(!(await names('/growth?scope=all&demo=exclude')).includes('（示範）曲線驗收12'), '新建的（示範）學員自動標 demo');
     } finally { s.child.kill(); }
+  });
+
+  await test('合成示範學員改虛構顯示姓名：原登入姓名＋PIN 仍可登入（含 19、20），ID／分班／PIN 不變，仍從真實統計排除', async () => {
+    const fs = require('fs'); const crypto = require('crypto');
+    const hash = (pin) => { const salt = 'ab12cd34'; return `${salt}$${crypto.scryptSync(pin, salt, 16).toString('hex')}`; };
+    const file = path.join(os.tmpdir(), `dn-${Date.now()}.json`);
+    const mk = (id, name, extra = {}) => ({ id, name, group: '賴伯恩班', createdAt: Date.now(), ...extra });
+    fs.writeFileSync(file, JSON.stringify({ sessions: [], drafts: [], tasks: [], audit: [], feed: [], learners: [
+      mk('L19', '（示範）曲線驗收19', { demo: true, pin: hash('1919'), group: '黃以寗班' }), mk('L20', '（示範）曲線驗收20', { pin: hash('2020') }),
+      mk('L21', '（示範）曲線驗收21', { demo: true }), mk('LR', '真實同學', { pin: hash('0001') })] }));
+    const s = await boot(3436, { SESSIONS_FILE: file });
+    try {
+      const team = (await s.call('GET', '/team?scope=all')).j.learners;
+      const by = (id) => team.find((l) => l.id === id);
+      assert.equal(by('L19').name, '賴宥甯'); assert.equal(by('L20').name, '徐嘉禾'); assert.equal(by('L21').name, '何宜蓁'); assert.equal(by('LR').name, '真實同學');
+      assert.equal(by('L19').group, '黃以寗班', '分班不變');
+      const login = (name, pin, group) => s.call('POST', '/learners', { action: 'login', name, pin, group });
+      const a = await login('（示範）曲線驗收19', '1919');
+      assert.equal(a.s, 200, JSON.stringify(a.j)); assert.equal(a.j.id, 'L19'); assert.equal(a.j.name, '賴宥甯'); assert.equal(a.j.group, '黃以寗班');
+      assert.equal((await login('（示範）曲線驗收20', '2020')).j.id, 'L20', '20 也能登入');
+      assert.equal((await login('（示範）曲線驗收19', '0000')).s, 401, 'PIN 仍要驗證');
+      assert.equal((await login('賴宥甯', '1919')).s, 404, '顯示姓名不是登入姓名');
+      assert.equal((await login('（示範）曲線驗收21', '1234')).s, 404, '沒有 PIN 的示範學員不能登入');
+      assert.equal((await login('真實同學', '0001')).j.id, 'LR');
+      const csv = async (q) => (await fetch(`http://localhost:3436/api/export/learners?scope=all&demo=${q}`)).text();
+      const exc = await csv('exclude'); const inc = await csv('include');
+      assert.ok(!exc.includes('賴宥甯') && !exc.includes('徐嘉禾') && exc.includes('真實同學'), '勾選後排除合成學員（含顯示姓名）');
+      assert.ok(inc.includes('賴宥甯') && inc.includes('示範'), '不勾選看得到，標示示範');
+    } finally { s.child.kill(); }
+    // 重新啟動（已改名的資料）：不會再變，登入姓名仍是原本的
+    const s2 = await boot(3436, { SESSIONS_FILE: file });
+    try {
+      const r = await s2.call('POST', '/learners', { action: 'login', name: '（示範）曲線驗收19', pin: '1919' });
+      assert.equal(r.j.id, 'L19'); assert.equal(r.j.name, '賴宥甯');
+    } finally { s2.child.kill(); }
   });
 
   console.log('主管 PIN');
