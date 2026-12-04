@@ -865,3 +865,11 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .growth-table tr.few td, .growth-table tr.few th { color: #7a8a8f; }
 .growth-table td.num, .growth-table th { white-space: nowrap; }
 .growth-table th.num, .growth-table td.num { text-align: end; }
+
+/* 訂正（重練）：主管的學員清單與學員頁；上升綠、下降紅，文字一定寫出差（不只靠顏色） */
+.corr-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.chg.up { color: var(--good); font-weight: 700; }
+.chg.down { color: var(--bad); font-weight: 700; }
+.chg.small { font-size: .78rem; font-weight: 600; }
+.corr-panel { margin-top: 16px; }
+.corr-panel .panel-head { display: flex; align-items: center; gap: 10px; }

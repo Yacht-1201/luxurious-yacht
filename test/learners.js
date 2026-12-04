@@ -104,6 +104,30 @@ async function boot(port, extra = {}) {
     assert.equal(a.retries, 1);
     assert.equal(a.attempts, 3);
   });
+  await test('主管看得到訂正：是否訂正、原次→訂正後分數與差（總覽、個人頁、逐次紀錄）', async () => {
+    const sum = (await call('GET', `/learners/${amy.id}/summary`)).j;
+    const c = sum.corrections;
+    assert.ok(c, '有訂正統計');
+    assert.equal(c.count, 1);
+    const pair = sum.correctionPairs[0];
+    assert.equal(pair.parentId, ids[0]);
+    assert.equal(pair.gain, pair.to - pair.from);
+    assert.equal(c.last.from, pair.from); assert.equal(c.last.to, pair.to); assert.equal(c.avgGain, pair.gain);
+    assert.equal(c.improved + c.same + c.worse, 1);
+    const retryRow = sum.sessions.find((x) => x.retry);
+    assert.equal(retryRow.correction.from, pair.from, '重練那一列標出原次分數');
+    const origRow = sum.sessions.find((x) => x.id === ids[0]);
+    assert.equal(origRow.corrected.count, 1); assert.equal(origRow.corrected.to, pair.to, '被訂正過的原次標出訂正後分數');
+    assert.equal(sum.sessions.find((x) => x.id === ids[1]).corrected, null, '沒重練的案例不標訂正');
+    const ov = (await call('GET', '/team')).j;
+    const me = ov.learners.find((l) => l.id === amy.id);
+    assert.equal(me.corrections.count, 1);
+    assert.equal(ov.learners.find((l) => l.id === ben.id).corrections, null, '沒重練的學員 corrections 為 null');
+    const csv = await (await fetch(`http://localhost:3433/api/export/sessions`)).text();
+    assert.ok(csv.includes('重練（訂正）') && csv.includes('原次分數'), '逐次 CSV 有訂正欄位');
+    const lcsv = await (await fetch(`http://localhost:3433/api/export/learners`)).text();
+    assert.ok(lcsv.includes('訂正平均進步') && lcsv.includes('最近一次訂正後分數'), '學員 CSV 有訂正欄位');
+  });
   child.kill();
 
   console.log('主管 PIN');

@@ -12,6 +12,15 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
   const flat = (d) => d == null || Math.abs(d) < 5; // 小於 5 分的起伏視為持平，避免把雜訊當進退步
   const deltaText = (d) => (d == null ? '—' : flat(d) ? '持平' : d > 0 ? `▲ ${d}` : `▼ ${Math.abs(d)}`);
   const deltaClass = (d) => (flat(d) ? '' : d > 0 ? 'up' : 'down');
+  const signedN = (v) => (v == null ? '—' : v > 0 ? `+${v}` : String(v));
+  // 訂正（＝重練）：分數是學員在結果頁看到的總分（含速度、耐心加分），不含這些加分的前後比較在「成效估算」
+  const corrCell = (c, retries) => {
+    if (!c) return h('span', { class: 'muted small' }, retries ? '有重練（原次已不在紀錄）' : '未訂正');
+    return h('div', { class: 'corr-cell' },
+      h('span', { class: 'chip fit' }, `已訂正 ${c.count} 次`),
+      h('span', { class: `chg ${deltaClass(c.last.gain)}`, title: `最近一次：${c.last.label}` }, ` ${c.last.from}→${c.last.to}（${signedN(c.last.gain)}）`),
+      c.count > 1 ? h('div', { class: 'muted small' }, `平均 ${signedN(c.avgGain)}，最高 ${c.bestTo} 分`) : null);
+  };
   const page = (label, title, sub, ...kids) => h('div', { class: 'page learning-page' },
     h('section', { class: 'workspace-title' }, h('div', { class: 'eyebrow' }, label), h('h1', null, title), h('p', null, sub)), kids);
   const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
@@ -71,8 +80,9 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
     const note = d.weakest ? h('div', { class: 'inline-callout' }, h('strong', null, `下一步：加強「${d.weakest.label}」`),
       h('p', { class: 'muted small', style: 'margin:4px 0 0' }, `目前達成 ${pct(d.weakest.ratio)}%，是五維中最低的。${d.recommendation ? `建議練習：${d.recommendation.label}。` : ''}`)) : null;
     const rows = d.sessions.map((s) => h('tr', null,
-      h('td', null, date(s.at)), h('td', null, s.label.replace(/^案例\s*/, ''), s.retry ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '重練') : null),
-      h('td', { class: 'num' }, String(s.score)), h('td', null, h('span', { class: `chip ${s.level}` }, LEVEL_NAME[s.level] || s.levelLabel)),
+      h('td', null, date(s.at)), h('td', null, s.label.replace(/^案例\s*/, ''), s.retry ? h('span', { class: 'chip kind', style: 'margin-left:6px' }, '重練（訂正）') : null,
+        s.corrected ? h('span', { class: 'chip fit', style: 'margin-left:6px' }, `已訂正→${s.corrected.to} 分`) : null),
+      h('td', { class: 'num' }, String(s.score), s.correction ? h('div', { class: `chg ${deltaClass(s.correction.gain)} small` }, `原次 ${s.correction.from}（${signedN(s.correction.gain)}）`) : null), h('td', null, h('span', { class: `chip ${s.level}` }, LEVEL_NAME[s.level] || s.levelLabel)),
       h('td', { class: 'num' }, String(s.turns)), h('td', { class: 'num' }, s.keyTotal ? `${s.keyGot}/${s.keyTotal}` : '—'),
       h('td', null, h('a', { href: `#/s/${s.id}` }, '看回饋'))));
     return page(supervisor ? 'Learner Report' : 'My Progress', name,
@@ -95,10 +105,35 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
             ],
           }), '依每次結案的處置評估'))),
       note,
+      corrSection(d),
       h('details', { class: 'fold-section', open: d.sessions.length <= 8 }, h('summary', null, `演練紀錄（${d.sessions.length}）`),
         h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
           h('thead', null, h('tr', null, ['時間', '案例', '分數', '評等', '提問輪數', '關鍵資訊', ''].map((t) => h('th', { scope: 'col' }, t)))),
           h('tbody', null, rows)))));
+  }
+
+  // 訂正（重練）紀錄：有沒有訂正、訂正後幾分。學員自己的「我的成績」與主管看到的學員頁共用。
+  function corrSection(d) {
+    const c = d.corrections;
+    if (!c) {
+      return h('section', { class: 'card corr-panel', id: 'corr-panel' }, h('h2', null, '訂正（重練）'),
+        h('p', { class: 'muted', style: 'margin:4px 0 0' }, d.retries ? '有重練紀錄，但原次演練不在這份資料裡，無法比較分數。' : '還沒有訂正：學員在回饋頁按「從這一輪重練」，重新問完並結案後，原次與訂正後的分數會列在這裡。'));
+    }
+    const rows = d.correctionPairs.map((p) => h('tr', null,
+      h('td', null, date(p.at)), h('td', null, p.label.replace(/^案例\s*/, '')),
+      h('td', { class: 'num' }, String(p.from), h('div', { class: 'muted small' }, LEVEL_NAME[p.fromLevel] || p.fromLevelLabel)),
+      h('td', { class: 'num' }, String(p.to), h('div', { class: 'muted small' }, LEVEL_NAME[p.level] || p.levelLabel)),
+      h('td', { class: `num chg ${deltaClass(p.gain)}` }, signedN(p.gain)),
+      h('td', null, h('a', { href: `#/s/${p.id}` }, '看訂正後回饋'))));
+    return h('section', { class: 'card corr-panel', id: 'corr-panel' },
+      h('div', { class: 'panel-head' }, h('h2', null, '訂正（重練）'),
+        h('span', { class: 'chip fit' }, `已訂正 ${c.count} 次`)),
+      h('p', { class: 'summary-main', style: 'margin:4px 0 8px' },
+        `${c.improved} 次分數提高${c.same ? `、${c.same} 次持平` : ''}${c.worse ? `、${c.worse} 次下降` : ''}；平均 ${signedN(c.avgGain)} 分，訂正後最高 ${c.bestTo} 分。`),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
+        h('thead', null, h('tr', null, ['訂正時間', '案例', '原次分數', '訂正後分數', '差', ''].map((x, i) => h('th', { scope: 'col', class: i >= 2 && i <= 4 ? 'num' : null }, x)))),
+        h('tbody', null, rows))),
+      h('p', { class: 'muted small' }, '分數是學員在結果頁看到的總分（含速度、耐心加分）。重練時已看過上次回饋，所以不計入平均；不含速度與耐心加分的前後比較在「成效估算」。'));
   }
 
   // ───────── 主管總覽 ─────────
@@ -176,6 +211,7 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
       tbody.replaceChildren(...[...d.learners].sort(order[sortKey]).map((l) => h('tr', null,
         h('th', { scope: 'row' }, h('a', { href: `#/team/${l.id}` }, l.name), l.group ? h('div', { class: 'muted small' }, l.group) : null),
         h('td', { class: 'num' }, `${l.count}${l.retries ? `＋${l.retries}` : ''}`),
+        h('td', null, corrCell(l.corrections, l.retries)),
         h('td', { class: 'num' }, num(l.average)),
         h('td', null, l.trend.length >= 2 ? C.spark({ values: l.trend, label: `${l.name} 近期成績走勢` }) : h('span', { class: 'muted small' }, '—')),
         h('td', { class: `num chg ${deltaClass(l.delta)}` }, deltaText(l.delta)),
@@ -219,9 +255,9 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
       h('section', { class: 'card learning-panel' },
         h('div', { class: 'panel-head' }, h('h2', null, '學員成果表'), h('label', { class: 'muted small' }, '排序 ', sortSel)),
         h('div', { class: 'table-wrap' }, h('table', { class: 'metrics learner-table' },
-          h('thead', null, h('tr', null, ['學員', '次數', '平均分', '近期走勢', '進步', '關鍵資訊', '最弱能力', '狀態', scope === 'all' ? '班級／操作' : '操作'].map((x) => h('th', { scope: 'col' }, x)))),
+          h('thead', null, h('tr', null, ['學員', '次數', '訂正（重練）', '平均分', '近期走勢', '進步', '關鍵資訊', '最弱能力', '狀態', scope === 'all' ? '班級／操作' : '操作'].map((x) => h('th', { scope: 'col' }, x)))),
           tbody)),
-        h('p', { class: 'muted small' }, '次數「3＋1」＝3 次正式演練＋1 次重練。進步＝近期 vs 起始（4 次以上比較最近 2 次與最早 2 次，2–3 次比較最後一次與第一次）。')));
+        h('p', { class: 'muted small' }, '次數「3＋1」＝3 次正式演練＋1 次重練。「訂正」欄＝學員重練後的分數：原次→重練（差），用學員在結果頁看到的總分（含速度、耐心加分），所以會比「成效估算」的核心分差略大。進步＝近期 vs 起始（4 次以上比較最近 2 次與最早 2 次，2–3 次比較最後一次與第一次）。')));
   }
 
   // ───────── 成效估算（前後測）─────────

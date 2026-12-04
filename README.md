@@ -175,6 +175,7 @@ python3 test/ui-learning.py
 - **徽章**：定義在 `data/badges.json`（`id / icon / title / desc / when`），由伺服器依對話紀錄判定，每枚徽章會指向真正發生的那一輪，可點回原句。`when` 可用條件：`askedAny`、`askedAll`（意圖 id）、`minTurns`、`maxTurns`、`noVague`、`noRepeat`、`rationaleSupported`、`nothingPending`、`levelAny`；載入時會驗證欄位與意圖 id，寫錯會在啟動時報錯。
 - **成績卡**：「下載成績卡（PNG）」在瀏覽器內以 canvas 繪製，只含處置、星等、分數、徽章與統計，**不含案情與對話內容**，轉貼不會劇透。
 - **重練比較**：並排比較頁有兩邊星等、分數與增減分。
+- **訂正（重練）紀錄**：主管的學員成果表與學員頁可看到誰訂正過、原次分數→訂正後分數與差；CSV 匯出也有對應欄位。
 - 動畫只讓「新出現」的內容播放；系統設定「減少動態效果」時全部關閉。
 
 ## 新增案例

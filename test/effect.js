@@ -150,7 +150,7 @@ async function boot(port, extra = {}) {
   await test('逐次演練與前後測 CSV：筆數與欄位對得上', async () => {
     const s = (await a.call('GET', '/export/sessions?scope=all&demo=exclude', null, S1)).t.trim().split('\r\n');
     assert.equal(s.length, 1 + 4, '小美 2 次正式＋1 次重練、阿賓 1 次');
-    assert.equal(s.filter((l) => l.endsWith(',重練')).length, 1);
+    assert.equal(s.filter((l) => l.includes(',重練（訂正）,')).length, 1);
     const e = (await a.call('GET', '/export/effect?scope=all&demo=exclude', null, S1)).t.trim().split('\r\n');
     assert.equal(e.length, 2); assert.ok(e[1].startsWith('小美,黃以寗,真實,2,'));
     assert.ok(e[0].includes('第一次分數（前測）'));
