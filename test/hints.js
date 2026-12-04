@@ -64,6 +64,25 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
       const c01 = (await begin('C01')).hints.map((h) => h.topic);
       assert.ok(c01.includes('匯款用途為何'), 'C01 開場沒說用途，維持原本的提示');
     });
+    await test('每個案例、每個處置結案後都有「你的決定帶來的結局」，好壞依案例類型而定', async () => {
+      const { getCase } = require('../lib/cases');
+      const list = (await call('GET', '/cases')).j; const ids = (list.cases || list).map((c) => c.id);
+      const expect = { risk: { continue: 'bad', pause: 'good', police: 'good' }, normal: { continue: 'good', pause: 'warn', police: 'warn' }, uncertain: { continue: 'warn', pause: 'good', police: 'warn' } };
+      const wrong = [];
+      for (const cid of ids) {
+        const kind = getCase(cid).category;
+        for (const choice of ['continue', 'pause', 'police']) {
+          const s = await begin(cid);
+          await ask(s.id, '請問這筆錢是做什麼用的？');
+          const body = { choice, rationale: '依目前問到的資訊做判斷。' }; if (choice === 'pause') body.review = '收款人身分與可核對的資料';
+          const r = await call('POST', `/sessions/${s.id}/decision`, body);
+          const am = r.j.feedback && r.j.feedback.aftermath;
+          if (!am || !am.steps || !am.steps.length || !am.ending) { wrong.push(`${cid}/${choice} 沒有結局`); continue; }
+          if (expect[kind] && am.tone !== expect[kind][choice]) wrong.push(`${cid}（${kind}）/${choice} 是 ${am.tone}，應為 ${expect[kind][choice]}`);
+        }
+      }
+      assert.deepEqual(wrong, []);
+    });
     await test('問到案情之外：標示 fallback，連續卡住時換不同方向', async () => {
       const { id } = await begin('C01');
       const a = last(await ask(id, '你今天有吃飯嗎')); const b = last(await ask(id, '你最喜歡什麼顏色'));
