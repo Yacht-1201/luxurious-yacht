@@ -150,6 +150,10 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .actions3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
 .actions3 > div { border-radius: 14px; padding: 12px 14px; border: 1px solid var(--line); background: #f7fafc; font-size: 14.5px; }
 .actions3 b { display: block; }
+.actions3-title { margin: 22px 0 2px; font-size: 18px; }
+.actions3 > .act-continue { border-left: 5px solid var(--good); background: var(--good-soft); }
+.actions3 > .act-pause { border-left: 5px solid var(--warn); background: var(--warn-soft); }
+.actions3 > .act-police { border-left: 5px solid var(--bad); background: var(--bad-soft); }
 .resume { background: #fff4d6; border: 1px solid #efd18b; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 
 /* ───── chat ───── */
