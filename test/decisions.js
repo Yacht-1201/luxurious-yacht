@@ -66,6 +66,14 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
       const b = await begin('C07', ['這筆錢是做什麼用的？']);
       assert.equal(ev(await decide(b.id, 'police', '感覺怪怪的，報警。')).level, 'weak');
     });
+    await test('亂答亂判斷拿不到基本分：「不建議」基本分 0，速度與耐心也不計，總分低於「依據不足」', async () => {
+      const a = await begin('C07', ['你有什麼資料可以核對？']);
+      const e = ev(await decide(a.id, 'police', '租約看起來怪怪的，請警方確認。'));
+      assert.equal(e.level, 'unfit');
+      assert.equal(e.scoreBase, 0);
+      assert.equal(e.scoreSpeed, 0); assert.equal(e.scorePatience, 0);
+      assert.ok(e.score < 32, `不建議的總分應低於依據不足的基本分 32，實際 ${e.score}`);
+    });
     await test('資訊不確定案：直接報警偏重（依據偏弱），先待審查才是比例適當', async () => {
       const a = await begin('C11', ['這筆錢是做什麼用的？']);
       assert.equal(ev(await decide(a.id, 'police', '說法無法證實，先請警方協助。')).level, 'weak');
