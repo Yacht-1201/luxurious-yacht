@@ -217,7 +217,7 @@
   // ───────── 櫃台場景：畫法在 scene.js（客戶外觀依年齡層／性別，表情與排隊人群依耐心值變化）─────────
   const sceneSvg = (o) => window.Scene.svg(o);
   function sceneEl(opts) {
-    const d = h('div', { class: `scene${opts.patience < 40 || opts.mood === 'impatient' ? ' hurry' : ''}`, 'aria-hidden': 'true' });
+    const d = h('div', { class: `scene${window.Scene.levelOf(opts.patience, opts.wait, opts.grumble) >= 2 || opts.mood === 'impatient' ? ' hurry' : ''}`, 'aria-hidden': 'true' });
     d.innerHTML = sceneSvg(opts); // 只含固定模板與數字，沒有任何使用者輸入
     return d;
   }
@@ -1176,7 +1176,10 @@
     const prevClues = incremental ? lastChat.clues : new Set();
     lastChat = { id: s.id, turns: s.turns.length, clues: new Set(s.obtained.map((c) => c.title)) };
     const p = s.pressure || { mood: 'calm', moodLabel: '平靜', queue: 1, ticket: 20 };
-    const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look };
+    // 排隊的人會依「已經等了多久」抱怨：等待秒數用伺服器給的開始時間與時鐘差算（同叫號與排隊的算法）
+    const flowOff = s.timer ? s.timer.now - Date.now() : 0;
+    const waitSec = () => (s.status === 'active' && s.timer ? Math.max(0, (Date.now() + flowOff - s.timer.startedAt) / 1000) : 0);
+    const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look, wait: waitSec(), grumble: s.timer && s.timer.flow ? s.timer.flow.grumbleSec : null };
     const expr = window.Scene.expressionOf(p.mood, p.patience);
     const scene = sceneEl(sceneOpts);
     const moodTag = h('span', { class: `mood-tag ${expr}` }, `客戶看起來：${window.Scene.label(expr)}`);
@@ -1302,8 +1305,12 @@
         const sec = Math.max(0, (Date.now() + off - s.timer.startedAt) / 1000);
         const ticket = F.ticketBase + Math.floor(sec / F.ticketEverySec);
         const queue = Math.min(F.queueMax, 1 + Math.floor(sec / F.queueEverySec));
-        if (ticket === sceneOpts.ticket && queue === sceneOpts.queue) return;
+        const level = window.Scene.levelOf(sceneOpts.patience, sec, F.grumbleSec);
+        const prevLevel = window.Scene.levelOf(sceneOpts.patience, sceneOpts.wait, F.grumbleSec);
+        sceneOpts.wait = sec;
+        if (ticket === sceneOpts.ticket && queue === sceneOpts.queue && level === prevLevel) return;
         sceneOpts.ticket = ticket; sceneOpts.queue = queue;
+        scene.classList.toggle('hurry', level >= 2 || p.mood === 'impatient');
         if (!document.getElementById('pending-q')) scene.innerHTML = sceneSvg(sceneOpts); // 客戶思考中不打斷「思考」畫面
         const qc = document.querySelector('.strip .qcell');
         if (qc) { qc.querySelector('.qdots').replaceChildren(...Array.from({ length: queue }, () => h('i'))); qc.querySelector('b').textContent = `${queue} 位`; }

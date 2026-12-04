@@ -60,9 +60,21 @@ try:
         page.evaluate("()=>{const o=Date.now.bind(Date);Date.now=()=>o()+100000}")  # 時間快轉 100 秒
         page.wait_for_function("()=>document.querySelector('.strip .qcell b').textContent==='3 位'", timeout=5000)
         check("過了 100 秒：叫號走到 023、排隊增加為 3 位（沒問任何問題）", "023" in page.inner_text(".scene") and "3 位" in page.inner_text(".strip .qcell") and len(page.query_selector_all(".strip .qcell .qdots i")) == 3)
+        page.wait_for_timeout(2500)  # 等所有人的搖晃動畫都開始跑（以前動畫會把人搬出畫面，只在重畫的瞬間看得到）
+        geo = page.evaluate("""() => { const sc = document.querySelector('.scene svg').getBoundingClientRect();
+          return [...document.querySelectorAll('.scene .qslot')].map((g) => { const r = g.getBoundingClientRect(); return r.width > 10 && r.height > 20 && r.left >= sc.left && r.right <= sc.right && r.top >= sc.top && r.bottom <= sc.bottom; }); }""")
+        check("排隊的人數＝顯示的 3 位，而且動畫跑起來後每個人都還在畫面內", len(geo) == 3 and all(geo))
+        sayings = page.evaluate("() => [...document.querySelectorAll('.scene .qsay')].map((g) => g.textContent.trim())")
+        check("等了 100 秒：排隊的人開始抱怨（有台詞、會輪流換句）", len(sayings) >= 3 and all(sayings) and len(set(sayings)) >= 2)
         page.evaluate("()=>{const o=Date.now.bind(Date);Date.now=()=>o()+400000}")  # 再快轉：排隊最多 8 位
         page.wait_for_function("()=>document.querySelector('.strip .qcell b').textContent==='8 位'", timeout=5000)
         check("排隊上限 8 位", "8 位" in page.inner_text(".strip .qcell"))
+        page.wait_for_timeout(2500)
+        geo8 = page.evaluate("""() => { const sc = document.querySelector('.scene svg').getBoundingClientRect();
+          return [...document.querySelectorAll('.scene .qslot')].map((g) => { const r = g.getBoundingClientRect(); return r.width > 10 && r.left >= sc.left && r.right <= sc.right; }); }""")
+        check("排隊 8 位：畫面上就是 8 個人，一堆人都在", len(geo8) == 8 and all(geo8))
+        speakers8 = page.evaluate("() => [...new Set([...document.querySelectorAll('.scene .qsay')].map((g) => g.dataset.speaker))].length")
+        check("等了很久（500 秒）：不只一個人在抱怨", speakers8 >= 2)
         check("心情標籤用新的耐心階段（平靜）", "客戶看起來：平靜" in page.inner_text(".mood-tag"))
         stages = page.evaluate("""() => ({
           ex: [100, 64, 39, 19].map((p) => Scene.expressionOf('calm', p)),
@@ -71,6 +83,8 @@ try:
           looks: new Set(['youth', 'middle', 'senior'].flatMap((b) => ['m', 'f'].map((g) => Scene.svg({ mood: 'calm', queue: 1, ticket: 21, patience: 100, look: { band: b, gender: g, seed: 5 } })))).size })""")
         check("耐心 100／64／39／19 依序是 平靜→不安→不耐煩→快發火", stages["ex"] == ["calm", "uneasy", "irritated", "furious"] and stages["conf"] == "confused" and stages["confLow"] == "furious" and stages["imp"] == "irritated")
         check("四個耐心階段畫面各不相同；三個年齡層×兩種性別畫出六種不同的人", stages["svgs"] == 4 and stages["looks"] == 6)
+        lv = page.evaluate("() => [0, 74, 75, 149, 150, 269, 270].map((s) => Scene.waitLevel(s))")
+        check("等待時間階段：<75 秒 0、75 起 1、150 起 2、270 起 3", lv == [0, 0, 1, 1, 2, 2, 3])
         ask(page, "請問您好，這筆錢是做什麼用的呢？", 2)
         ask(page, "請問現在有沒有人在指示您怎麼操作這筆匯款？聽得懂嗎？", 3)
 

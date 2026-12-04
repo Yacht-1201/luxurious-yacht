@@ -404,6 +404,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.deepEqual(flowAt(90), { ticket: 23, queue: 3 });
       assert.equal(flowAt(99999).queue, FLOW.queueMax);
       assert.equal(FLOW.queueMax, 8);
+      assert.ok(Array.isArray(FLOW.grumbleSec) && FLOW.grumbleSec.length === 3 && FLOW.grumbleSec[0] < FLOW.grumbleSec[1] && FLOW.grumbleSec[1] < FLOW.grumbleSec[2], '排隊抱怨的三個等待門檻（秒）由小到大');
       const p = pressureOf([], 135);
       assert.equal(p.queue, 4); assert.equal(p.ticket, 24);
       assert.equal(pressureOf(new Array(12).fill({ intents: [] }), 0).queue, 1, '問很多輪但沒過多久，排隊不會變多');

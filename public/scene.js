@@ -9,7 +9,7 @@
     middle: ['#2f7aa1', '#46536b', '#7a5c8a', '#3f7f6e'],
     senior: ['#8a6a4f', '#6f7f5a', '#7a4f5a', '#4f6a7a'],
   };
-  const QUEUE_COLORS = ['#8fa6b6', '#b3a08f', '#86a99b', '#ab98b8', '#a2b296', '#bf9f92'];
+  const QUEUE_COLORS = ['#6f8fa6', '#a78b72', '#6c9a88', '#9d84b0', '#8fa676', '#bb8577'];
   const pick = (arr, seed, shift) => arr[Math.floor(seed / shift) % arr.length];
 
   // ── 表情：calm 平靜 → uneasy 有點不安 → irritated 不耐煩 → furious 快要發火；confused／thinking 是情境表情
@@ -108,18 +108,35 @@
     </g></g></g>`;
   }
 
-  // ── 後方排隊：人越多越擠；耐心降低時，排隊的人會看手錶、嘆氣、抱怨，最後有人開始發火
-  const QUEUE_LINES = { 1: '…', 2: '還要多久？', 3: '到底好了沒！' };
-  function queueSvg(queue, patience) {
-    const n = Math.max(0, Math.min(8, Number(queue) || 0));
-    const p = Number.isFinite(Number(patience)) ? Number(patience) : 100;
-    const level = p < 20 ? 3 : p < 40 ? 2 : p < 65 ? 1 : 0;
+  // ── 後方排隊：N 位就畫 N 個人（最多 8），越多越擠；等越久、耐心越低，隊伍越不耐煩：看手錶、嘆氣、
+  // 輪流抱怨（一次最多三個人開口，每個人的台詞會輪著換）。「等待階段」＝耐心階段與等待時間階段取較高者。
+  // 注意：人物的位置只能寫在外層 <g transform>，內層 .qp 才放搖晃動畫——CSS 動畫的 transform 會整個蓋掉屬性裡的 transform，
+  // 以前就是這樣讓排隊的人一畫出來就被搬走（只在重畫的瞬間閃現）。
+  const WAIT_STEPS = [75, 150, 270]; // 等了幾秒進入 輕微不耐／明顯不耐／快發火（伺服器 FLOW.grumbleSec 會傳進來，這裡是預設）
+  const GRUMBLE = {
+    1: ['…', '怎麼這麼久喔', '前面還要多久？'],
+    2: ['還要多久啊？', '到底好了沒啊？', '我也要辦事耶', '怎麼那麼慢…'],
+    3: ['到底好了沒！！', '喂～我趕時間！', '要等到什麼時候！', '你們在辦什麼啊！'],
+  };
+  const Q0 = 104, QSTEP = 29, QSCALE = 1.2, QFLOOR = 130;
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  function waitLevel(sec, steps) {
+    const s = num(sec, 0); const w = Array.isArray(steps) && steps.length === 3 ? steps : WAIT_STEPS;
+    return s >= w[2] ? 3 : s >= w[1] ? 2 : s >= w[0] ? 1 : 0;
+  }
+  function levelOf(patience, sec, steps) {
+    const p = num(patience, 100);
+    return Math.max(p < 20 ? 3 : p < 40 ? 2 : p < 65 ? 1 : 0, waitLevel(sec, steps));
+  }
+  function queueSvg(queue, level) {
+    const n = Math.max(0, Math.min(8, Math.floor(num(queue, 0))));
     const out = [];
     for (let i = 0; i < n; i++) {
-      const x = 76 + i * 30;
+      const x = Q0 + i * QSTEP;
       const c = QUEUE_COLORS[i % QUEUE_COLORS.length];
       const tall = [0, 5, -3][i % 3];
       const hair = HAIR[(i * 3 + 1) % HAIR.length];
+      const edge = 'stroke="#0e2a3d" stroke-opacity=".35" stroke-width="1"';
       const hat = i % 4 === 1 ? `<path d="M-10 ${-44 + tall} Q0 ${-54 + tall} 10 ${-44 + tall}Z" fill="#4b5d6b"/>` : '';
       const headHair = i % 4 === 1 ? '' : `<path d="M-9 ${-39 + tall} Q0 ${-50 + tall} 9 ${-39 + tall} Q0 ${-43 + tall} -9 ${-39 + tall}Z" fill="${hair}"/>`;
       const phone = level === 0 && i % 3 === 0 ? `<rect x="-3" y="-20" width="7" height="11" rx="1.5" fill="#26313a"/>` : '';
@@ -127,24 +144,36 @@
       const watch = level >= 1 && i % 3 === 1 ? `<path d="M10 -14 l5 -8" stroke="#00000040" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="-24" r="3.2" fill="#fff" stroke="#0e2a3d" stroke-width="1.4"/>` : '';
       const sweat = level >= 2 && i % 3 === 2 ? `<path d="M11 ${-46 + tall} q-3 5 0 7 q3 -2 0 -7z" fill="#6ec6ff"/>` : '';
       const anger = level === 3 && i % 3 === 0 ? `<g class="floaty"><path d="M9 ${-56 + tall} l5 5 M14 ${-56 + tall} l-5 5" stroke="#d63a2a" stroke-width="2.6" stroke-linecap="round"/></g>` : '';
-      out.push(`<g class="qp" style="animation-delay:${(i * 0.37).toFixed(2)}s" transform="translate(${x} 130)"><circle cy="${-38 + tall}" r="9" fill="${c}"/>${headHair}${hat}<path d="M-12 2 Q-12 ${-26 + tall} 0 ${-26 + tall} Q12 ${-26 + tall} 12 2 Z" fill="${c}"/>${phone}${arms}${watch}${sweat}${anger}</g>`);
+      out.push(`<g class="qslot" data-i="${i}" transform="translate(${x} ${QFLOOR}) scale(${QSCALE})"><g class="qp" style="animation-delay:${(i * 0.37).toFixed(2)}s"><circle cy="${-38 + tall}" r="9" fill="${c}" ${edge}/>${headHair}${hat}<path d="M-12 2 Q-12 ${-26 + tall} 0 ${-26 + tall} Q12 ${-26 + tall} 12 2 Z" fill="${c}" ${edge}/>${phone}${arms}${watch}${sweat}${anger}</g></g>`);
     }
-    // 最靠近櫃台的人（最後一位）抱怨一句；情緒最高點時隊伍最前方也有人
+    // 抱怨：離櫃台最近的人（最後一位）先開口；等越久、開口的人越多（間隔 5 位，對話框不會疊在一起）
     let bubble = '';
     if (n > 0 && level > 0) {
-      const text = QUEUE_LINES[level];
-      const w = text.length * 13 + 16;
-      const bx = Math.min(76 + (n - 1) * 30, 300);
-      bubble = `<g transform="translate(${bx} 70)"><g class="qbubble"><rect x="${-w / 2}" y="-15" width="${w}" height="22" rx="9" fill="#fff" stroke="${level === 3 ? '#d63a2a' : '#8fa6b6'}" stroke-width="1.6"/><path d="M-4 7 L0 14 L5 7Z" fill="#fff" stroke="${level === 3 ? '#d63a2a' : '#8fa6b6'}" stroke-width="1.6" stroke-linejoin="round"/><rect x="-6" y="5" width="12" height="3" fill="#fff"/><text y="1" text-anchor="middle" font-size="12" font-weight="700" fill="${level === 3 ? '#b03a2e' : '#4d6070'}" font-family="sans-serif">${text}</text></g></g>`;
+      const speakers = [];
+      for (let k = 0, idx = n - 1; k < level && idx >= 0; k++, idx -= 5) speakers.push(idx);
+      const pool = GRUMBLE[level];
+      const edgeColor = level === 3 ? '#d63a2a' : '#8fa6b6';
+      const textColor = level === 3 ? '#b03a2e' : '#4d6070';
+      const SLOT = 3.4; const CYCLE = SLOT * 3;
+      speakers.forEach((idx, k) => {
+        const bx = Math.max(76, Q0 + idx * QSTEP);
+        const lines = [0, 1, 2].map((j) => pool[(k * 2 + j) % pool.length]); // 不同的人說不同的話
+        lines.forEach((text, j) => {
+          const w = text.length * 12.5 + 18;
+          bubble += `<g transform="translate(${bx} 46)"><g class="qsay${j === 0 ? ' first' : ''}" data-speaker="${idx}" style="animation-duration:${CYCLE}s;animation-delay:${(k * 1.7 + j * SLOT).toFixed(2)}s"><rect x="${-w / 2}" y="-15" width="${w}" height="22" rx="9" fill="#fff" stroke="${edgeColor}" stroke-width="1.6"/><path d="M-4 7 L0 14 L5 7Z" fill="#fff" stroke="${edgeColor}" stroke-width="1.6" stroke-linejoin="round"/><rect x="-6" y="5" width="12" height="3" fill="#fff"/><text y="1" text-anchor="middle" font-size="12" font-weight="700" fill="${textColor}" font-family="sans-serif">${text}</text></g></g>`;
+        });
+      });
     }
     return { people: out.join(''), bubble, level };
   }
 
-  function svg({ mood = 'calm', queue = 1, ticket = 21, patience = 100, look = null }) {
+  function svg({ mood = 'calm', queue = 1, ticket = 21, patience = 100, look = null, wait = 0, grumble = null }) {
     const expr = expressionOf(mood, patience);
-    const q = queueSvg(queue, patience);
+    const level = levelOf(patience, wait, grumble);
+    const q = queueSvg(queue, level);
     const no = String(Math.max(0, Number(ticket) || 0)).padStart(3, '0');
-    const span = Math.max(Math.min(8, queue), 3);
+    const span = Math.max(Math.min(8, num(queue, 0)), 3);
+    const postR = Q0 + (span - 1) * QSTEP + 24;
     return `<svg viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax slice">
   <defs>
     <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3edf3"/><stop offset="1" stop-color="#c5d6e1"/></linearGradient>
@@ -160,8 +189,8 @@
   <text x="296" y="46" text-anchor="middle" font-size="20" font-weight="800" fill="#f5a524" font-family="monospace">${no}</text>
   <circle cx="590" cy="40" r="20" fill="#fff" stroke="#0e2a3d" stroke-width="3"/>
   <path d="M590 40 V28 M590 40 L${q.level >= 2 ? '584 50' : '598 44'}" stroke="#0e2a3d" stroke-width="2.4" stroke-linecap="round"/>
-  <rect x="52" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/><rect x="${76 + span * 30 + 6}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/>
-  <path d="M54 96 Q${(54 + 76 + span * 30 + 8) / 2} 110 ${78 + span * 30 + 6} 96" stroke="#c0503f" stroke-width="3" fill="none"/>
+  <rect x="${Q0 - 28}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/><rect x="${postR}" y="92" width="4" height="38" rx="2" fill="#6b7f8d"/>
+  <path d="M${Q0 - 26} 96 Q${(Q0 - 26 + postR + 2) / 2} 110 ${postR + 2} 96" stroke="#c0503f" stroke-width="3" fill="none"/>
   ${q.people}
   ${personSvg(look, expr, patience)}
   <rect x="330" y="30" width="236" height="112" fill="url(#glass)"/>
@@ -174,5 +203,5 @@
   ${q.bubble}
 </svg>`;
   }
-  window.Scene = { svg, expressionOf, label: (expr) => LABEL[expr] || LABEL.calm, LABEL };
+  window.Scene = { svg, expressionOf, waitLevel, levelOf, label: (expr) => LABEL[expr] || LABEL.calm, LABEL };
 })();
