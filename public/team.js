@@ -143,7 +143,7 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
     const head = [supBar(sup), scopeTabs(d, scope)];
     if (!d.learners.length) {
       const msg = {
-        mine: '你的班還沒有學員。請同學在「組別」填「' + sup.name + '班」會自動加入；或到「未分班」把學員認領過來。',
+        mine: '你的班還沒有學員。' + (sup.group ? '請同學登入時組別選「' + sup.group + ' 組」會自動加入；' : '') + '或到「未分班」把學員認領過來。',
         unclaimed: '目前每位學員都已經有人帶了。',
         all: '學員在「情境演練」頁輸入姓名後，成績就會記到他名下，這裡會顯示每位學員的量化成果。',
       }[scope];

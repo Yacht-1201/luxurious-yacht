@@ -23,7 +23,7 @@ async function boot(port, extra = {}) {
 }
 
 (async () => {
-  const a = await boot(3471, { SUPERVISOR_PINS: '大遊艇:1111,黃以甯:2222,劉書翔:3333,賴伯恩:4444' });
+  const a = await boot(3471, { SUPERVISOR_PINS: '大遊艇:1111,黃以寗:2222,劉書翔:3333,賴伯恩:4444' });
   const S1 = { 'x-supervisor': 's1', 'x-supervisor-pin': '1111' }; const S2 = { 'x-supervisor': 's2', 'x-supervisor-pin': '2222' }; const S3 = { 'x-supervisor': 's3', 'x-supervisor-pin': '3333' };
   const learner = async (name, group) => (await a.call('POST', '/learners', { name, group })).j;
   const play = async (learnerId, caseId, questions, choice, why) => {
@@ -64,7 +64,7 @@ async function boot(port, extra = {}) {
   console.log('真實練習資料');
   let amy; let ben;
   await test('最弱能力、建議加練案例、重練分開計、沒練習名單', async () => {
-    amy = await learner('小美', '黃以甯班'); ben = await learner('阿賓', '台北分行');
+    amy = await learner('小美', '黃以寗班'); ben = await learner('阿賓', '台北分行');
     const s1 = await play(amy.id, 'C01', ['怎麼了'], 'continue', '客戶說可以，就辦理');
     const s2 = await play(amy.id, 'C01', GOOD, 'pause', '資料不足、尚未確認，先暫停並補查，下一步請主管協助確認並記錄。');
     for (const c of ['C02', 'C03', 'C04']) await play(ben.id, c, ['怎麼了'], 'continue', '客戶說可以就辦理');
@@ -107,9 +107,9 @@ async function boot(port, extra = {}) {
     assert.ok(r.improvers.every((x) => x.attempts >= 2 && x.diff > 0));
     assert.ok(r.improvers.some((x) => x.name === '小美'));
   });
-  await test('範圍：小美自動進黃以甯的班；黃以甯看到 1 位、劉書翔看到 0 位', async () => {
+  await test('範圍：小美自動進黃以寗的班；黃以寗看到 1 位、劉書翔看到 0 位', async () => {
     const r2 = (await rep('?scope=mine', S2)).j; const r3 = (await rep('?scope=mine', S3)).j;
-    assert.equal(r2.learnerCount, 1); assert.equal(r2.className, '黃以甯 的班'); assert.equal(r2.sessions, 2);
+    assert.equal(r2.learnerCount, 1); assert.equal(r2.className, '黃以寗 的班'); assert.equal(r2.sessions, 2);
     assert.equal(r3.learnerCount, 0); assert.ok(r3.text.includes('還沒有學員'));
     const un = (await rep('?scope=unclaimed')).j;
     assert.equal(un.learnerCount, 3); assert.equal(un.className, '尚未分班的學員');

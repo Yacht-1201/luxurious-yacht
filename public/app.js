@@ -439,6 +439,18 @@
   }
 
   const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
+  // 組別下拉：A–D 對應各主管的班（名單來自公開的 /api/supervisors），另有「其他」＝未分班，之後主管可認領
+  function groupSelect(id) {
+    const other = h('option', { value: '其他' }, '其他（未分班）');
+    const sel = h('select', { id, required: true, 'aria-label': '組別' },
+      h('option', { value: '', disabled: true, selected: true }, '選擇組別'), other);
+    api('/supervisors').then((r) => {
+      const opts = r.supervisors.filter((x) => x.group).sort((a, b) => a.group.localeCompare(b.group))
+        .map((x) => h('option', { value: x.group }, `${x.group} 組（${x.name}的班）`));
+      sel.insertBefore(h('optgroup', { label: '主管的班' }, opts), other);
+    }).catch(() => {});
+    return sel;
+  }
   function learnerCard() {
     const l = getLearner();
     if (l) {
@@ -448,10 +460,8 @@
           h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { localStorage.removeItem('drill.learner'); localStorage.removeItem(LS_KEY); route(); } }, '切換學員')));
     }
     const name = h('input', { id: 'learner-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-    const group = h('input', { maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
-    // 組別填主管的名字（可加「班」）會自動加入那位主管的班；名單來自公開的 /api/supervisors
-    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' });
-    api('/supervisors').then((r) => { classHint.textContent = `想加入某位主管的班？組別填「${r.supervisors.map((x) => `${x.name}班`).join('」「')}」就會自動分班；不填也可以，之後主管能認領你。`; }).catch(() => { classHint.remove(); });
+    const group = groupSelect('learner-group');
+    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' }, '組別選你所屬主管的班（A–D），就會自動分班；不在這些班就選「其他」，之後主管能認領你。');
     const form = h('form', { class: 'learner-form' },
       h('strong', null, '先告訴我你是誰'),
       h('p', { class: 'muted small', style: 'margin:2px 0 8px' }, '成績會記在你的名下，主管可以看到每位學員的練習成果。資料只存在這台電腦，沒有密碼。'),
@@ -728,10 +738,8 @@
     const r = role();
     const restartBtn = document.getElementById('restart-btn');
     if (restartBtn) restartBtn.hidden = r === 'supervisor';
-    if (r === 'public') { box.append(h('button', { class: 'btn accent small', type: 'button', id: 'login-btn', onclick: () => openLogin('learner') }, '登入')); return; }
-    const who = r === 'learner' ? (getLearner() || {}).name : (getSup() || {}).name;
-    box.append(h('span', { class: 'who' }, `${ROLE_NAME[r]}：`, h('strong', null, who || '')),
-      h('button', { class: 'btn ghost small', type: 'button', id: 'logout-btn', onclick: logout }, '登出'));
+    if (r === 'public') { box.append(h('button', { class: 'btn accent small', type: 'button', id: 'login-btn', onclick: () => openLogin('learner') }, '學員主管登入')); return; }
+    box.append(h('button', { class: 'btn ghost small', type: 'button', id: 'logout-btn', onclick: logout }, '登出'));
   }
   function refreshChrome() { renderNav(); renderAuth(); }
 
@@ -745,13 +753,12 @@
     const done = (to) => { close(); refreshChrome(); go(to); if (location.hash === to) route(); };
     async function learnerPane() {
       const name = h('input', { id: 'login-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-      const group = h('input', { id: 'login-group', maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
+      const group = groupSelect('login-group');
       const err = h('p', { class: 'sup-err', role: 'alert' });
-      const hint = h('p', { class: 'muted small', style: 'margin:0' }, '成績會記在你的名下，主管看得到每位學員的練習成果。沒有密碼，資料只存在這台電腦。');
+      const hint = h('p', { class: 'muted small', style: 'margin:0' }, '每次練習會記錄成果，試著成為反詐率最高的組別，為民眾的生活把關。組別請根據你的主管選擇。');
       const form = h('form', { class: 'login-form', 'aria-label': '學員登入' }, hint,
         h('label', null, '姓名 ', name), h('label', null, '組別 ', group), err,
         h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以學員身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
-      api('/supervisors').then((x) => { hint.textContent += ` 想加入某位主管的班？組別填「${x.supervisors.map((m) => `${m.name}班`).join('」「')}」就會自動分班。`; }).catch(() => {});
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
@@ -774,7 +781,7 @@
       const pin = h('input', { type: 'password', id: 'login-pin', autocomplete: 'off', placeholder: '主管 PIN', 'aria-label': '主管 PIN' });
       const err = h('p', { class: 'sup-err', role: 'alert' });
       const form = h('form', { class: 'login-form', 'aria-label': '主管登入' },
-        h('p', { class: 'muted small', style: 'margin:0' }, info.pinRequired ? '選你的名字並輸入你自己的 PIN。學員成果會依「我的班」分開看。' : '本機展示模式：選你的名字即可（沒有設定 PIN）。'),
+        h('p', { class: 'muted small', style: 'margin:0' }, '查看本班學員學習成果。'),
         h('label', null, '我是 ', select), info.pinRequired ? h('label', null, 'PIN ', pin) : null, err,
         h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以主管身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
       form.addEventListener('submit', async (e) => {
@@ -897,15 +904,15 @@
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Public Experience'),
         h('h1', null, '民眾防詐體驗'),
-        h('p', null, '不用登入。親身體會詐騙是怎麼一步一步靠近的，也看看銀行櫃員是怎麼在櫃檯幫你擋下來。所有人物與情境都是虛構的。')),
+        h('p', null, '不用登入——親身體會詐騙是怎麼一步一步靠近的，也看看銀行櫃員是怎麼在櫃檯幫你擋下來。所有人物與情境都是虛構的。')),
       h('div', { class: 'mode-grid' },
         h('section', { class: 'card pub-card', id: 'pub-story-card' },
           h('div', { class: 'tag' }, '體驗一'), h('h2', null, '🎭 如果是你，會怎麼做？'),
-          h('p', null, '你是收到訊息、接到電話的人。每一步選你的做法，馬上看到風險在哪、該怎麼處理。'),
+          h('p', null, '你會接收到文字訊息、電話語音，嘗試在與虛擬人物互動過程中找出詐騙的蛛絲馬跡。'),
           h('div', { class: 'pub-list' }, data.scenarios.map((sc) => h('a', { class: 'pub-item', href: `#/public/${sc.id}`, 'data-id': sc.id }, h('strong', null, sc.title), h('span', { class: 'muted small' }, sc.tag))))),
         h('section', { class: 'card pub-card', id: 'pub-teller-card' },
           h('div', { class: 'tag' }, '體驗二'), h('h2', null, '🏦 換你當銀行櫃員'),
-          h('p', null, '客人來櫃檯辦轉帳，你負責問清楚。問對問題才拿得到資訊，最後決定要不要放款。看看櫃員每天在做的事。客人可能被騙，也可能完全正常。'),
+          h('p', null, '民眾向你辦理臨櫃轉帳，你負責挖掘潛在詐騙風險。試著成為客戶的最後一道防線。'),
           h('div', { class: 'pub-list' },
             h('button', { class: 'pub-item', type: 'button', id: 'pub-random', onclick: () => startPublic('RANDOM') }, h('strong', null, '🎲 隨機客戶'), h('span', { class: 'muted small' }, '系統隨機抽一位客人')),
             data.tellerCases.map((c) => h('button', { class: 'pub-item', type: 'button', 'data-case': c.id, onclick: () => startPublic(c.id) }, h('strong', null, c.label.replace(/^案例 C\d+：/, '')), h('span', { class: 'muted small' }, '固定情境')))),
@@ -1620,6 +1627,15 @@
       h('ul', { class: 'truth' }, fb.caseReveal.truth.map((t) => h('li', null, t))),
       h('p', { class: 'muted small', style: 'margin:10px 0 0' }, `演練預期：${fb.expectedText}　以上為虛構訓練情境。`));
 
+    // 你的決定帶來的結局（虛構短劇，揭曉後第一個出現）
+    const am = fb.aftermath;
+    const aftermathCard = am ? h('section', { class: `card aftermath tone-${am.tone || 'neutral'}`, 'aria-label': '你的決定帶來的結局' },
+      h('div', { class: 'aftermath-cap' }, '你的決定，帶來的結局'),
+      h('h2', null, am.title),
+      h('ol', { class: 'aftermath-steps' }, am.steps.map((st, i) => h('li', { style: `--d:${i}` }, h('span', { class: 'when' }, st.when), h('span', { class: 'what' }, st.text)))),
+      h('p', { class: 'aftermath-end', style: `--d:${am.steps.length}` }, am.ending),
+      h('p', { class: 'muted small', style: 'margin:10px 0 0' }, '以上為虛構情境，用來想像不同決定的後果。')) : null;
+
     const rr = fb.randomReveal;
     const randomCard = rr ? h('section', { class: 'card truth-card random-reveal', 'aria-label': '這位客戶的設定' },
       h('h3', null, '🎲 這位隨機客戶的設定'),
@@ -1733,6 +1749,7 @@
     const coach = s.public ? { root: null, load() {} } : views.coach(s, status?.shieldlabAI);
     const dash = resultDashboard(fb, s);
     const zoneKids = [
+      aftermathCard,
       hero,
       dash.root,
       truth,
@@ -1768,7 +1785,7 @@
         zone.classList.add('reveal-in');
         countUp(scoreNum, ev.score);
         if (ev.level === 'fit') burst(hero);
-        hero.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        (aftermathCard || hero).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       } else {
         scoreNum.textContent = String(ev.score);
       }

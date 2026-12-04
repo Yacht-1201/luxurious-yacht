@@ -52,7 +52,7 @@ async function boot(port, extra = {}) {
   });
 
   console.log('API');
-  const a = await boot(3461, { SUPERVISOR_PINS: '大遊艇:1111,黃以甯:2222,劉書翔:3333,賴伯恩:4444' });
+  const a = await boot(3461, { SUPERVISOR_PINS: '大遊艇:1111,黃以寗:2222,劉書翔:3333,賴伯恩:4444' });
   const S1 = { 'x-supervisor': 's1', 'x-supervisor-pin': '1111' }; const S2 = { 'x-supervisor': 's2', 'x-supervisor-pin': '2222' };
   const learner = async (name, group) => (await a.call('POST', '/learners', { name, group })).j;
   const play = async (learnerId, caseId, questions, choice, why) => {
@@ -71,7 +71,7 @@ async function boot(port, extra = {}) {
     assert.equal((await a.call('GET', '/effect?scope=zzz', null, S1)).s, 400);
   });
   await test('首次 vs 最近：只算 ≥2 次正式演練的學員；重練不算在內；差＝最近減第一次', async () => {
-    amy = await learner('小美', '黃以甯班'); ben = await learner('阿賓', '台北分行');
+    amy = await learner('小美', '黃以寗班'); ben = await learner('阿賓', '台北分行');
     weak1 = await play(amy.id, 'C01', ['怎麼了'], 'continue', '客戶說可以，就辦理');
     strong2 = await play(amy.id, 'C01', GOOD, 'pause', '資料不足、尚未確認，先暫停並補查，下一步請主管協助確認並記錄。');
     await play(ben.id, 'C01', GOOD, 'pause', '資料不足，先暫停補查'); // 只有 1 次：不進前後比較
@@ -99,7 +99,7 @@ async function boot(port, extra = {}) {
     assert.equal(e.firstLast.n, 1, '重練不算正式演練');
     assert.equal(e.learners[0].attempts, 2);
   });
-  await test('範圍：我的班只算黃以甯的學員；未分班只算阿賓', async () => {
+  await test('範圍：我的班只算黃以寗的學員；未分班只算阿賓', async () => {
     const mine = (await a.call('GET', '/effect?scope=mine', null, S2)).j;
     assert.equal(mine.learnerCount, 1); assert.equal(mine.withTwoPlus, 1); assert.equal(mine.counts.all, 2);
     const un = (await a.call('GET', '/effect?scope=unclaimed', null, S2)).j;
@@ -143,7 +143,7 @@ async function boot(port, extra = {}) {
     assert.equal(lines.filter((l) => l.includes(',示範,')).length, 10);
     const real = (await a.call('GET', '/export/learners?scope=all&demo=exclude', null, S1)).t.trim().split('\r\n');
     assert.equal(real.length, 3); assert.ok(!real.join('').includes('示範'));
-    assert.ok(real.some((l) => l.startsWith('小美,黃以甯班,黃以甯,真實,2,1,')), real.join('\n'));
+    assert.ok(real.some((l) => l.startsWith('小美,黃以寗班,黃以寗,真實,2,1,')), real.join('\n'));
     const mine = (await a.call('GET', '/export/learners?scope=mine&demo=exclude', null, S2)).t.trim().split('\r\n');
     assert.equal(mine.length, 2);
   });
@@ -152,7 +152,7 @@ async function boot(port, extra = {}) {
     assert.equal(s.length, 1 + 4, '小美 2 次正式＋1 次重練、阿賓 1 次');
     assert.equal(s.filter((l) => l.endsWith(',重練')).length, 1);
     const e = (await a.call('GET', '/export/effect?scope=all&demo=exclude', null, S1)).t.trim().split('\r\n');
-    assert.equal(e.length, 2); assert.ok(e[1].startsWith('小美,黃以甯,真實,2,'));
+    assert.equal(e.length, 2); assert.ok(e[1].startsWith('小美,黃以寗,真實,2,'));
     assert.ok(e[0].includes('第一次分數（前測）'));
   });
   await test('學員姓名以 = 開頭時，匯出的 CSV 不會被當成公式', async () => {

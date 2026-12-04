@@ -33,7 +33,7 @@ const HOST = process.env.HOST || (IS_PUBLIC ? '0.0.0.0' : '127.0.0.1');
 const TUNNEL_SUFFIX = (process.env.ALLOW_TUNNEL_HOST || '').trim().toLowerCase().replace(/^\./, '');
 const PORT = Number(process.env.PORT) || 3000;
 // 主管 PIN（選用）：設定後，主管功能（組織能力、教材覆核、學員成果、收錄新手法、清除資料）都需要 PIN。
-// 對外開放（隧道網址）給學員試用時務必設定，例如 SUPERVISOR_PINS=大遊艇:<PIN1>,黃以甯:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PIN4> npm start。
+// 對外開放（隧道網址）給學員試用時務必設定，例如 SUPERVISOR_PINS=大遊艇:<PIN1>,黃以寗:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PIN4> npm start。
 const SUPERVISOR_ROUTES = new Set(['analytics', 'history', 'team', 'research', 'drafts', 'tasks', 'reset-demo', 'threat-feed', 'demo-data', 'supervisor', 'effect', 'export', 'report']);
 // 輸入錯誤 PIN 的限流「依來源分開算」：一個人亂猜只會鎖到他自己，不會讓正確的主管也登不進去（否則任何同學都能癱瘓主管登入）。
 // 來源以 Cloudflare 隧道帶來的 cf-connecting-ip 為準（外部無法偽造），沒有就用連線位址。

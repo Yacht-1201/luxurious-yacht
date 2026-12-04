@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 3312
 SHOTS = os.environ.get("SHOTS", "/tmp/shots-roles"); os.makedirs(SHOTS, exist_ok=True)
 env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "AWS_", "BEDROCK_", "SHIELDLAB_", "SUPERVISOR"))}
-env.update(FORCE_MOCK="1", PORT=str(PORT), SESSIONS_FILE=os.path.join(tempfile.gettempdir(), f"uro-{time.time()}.json"), SUPERVISOR_PINS="大遊艇:pw1,黃以甯:pw2")
+env.update(FORCE_MOCK="1", PORT=str(PORT), SESSIONS_FILE=os.path.join(tempfile.gettempdir(), f"uro-{time.time()}.json"), SUPERVISOR_PINS="大遊艇:pw1,黃以寗:pw2")
 srv = subprocess.Popen(["node", "server.js"], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True); srv.stdout.readline()
 URL = f"http://localhost:{PORT}/"
 n = {"ok": 0}
@@ -103,10 +103,10 @@ try:
 
         print("\n[學員登入]")
         page.goto(URL + "#/public"); page.wait_for_selector("#login-btn"); page.click("#login-btn")
-        page.fill("#login-name", "小明"); page.click(".login-form button[type=submit]")
+        page.fill("#login-name", "小明"); page.select_option("#login-group", "其他"); page.click(".login-form button[type=submit]")
         page.wait_for_selector("#case-start")
         check("登入學員後：導覽列有情境演練、我的成績、教材工作臺", navs(page) == ["防詐情報", "情境演練", "我的成績", "教材工作臺"])
-        check("右上角顯示學員姓名與登出", "學員：小明" in page.inner_text("#auth-box") and page.locator("#logout-btn").count() == 1)
+        check("右上角只有登出（不顯示學員姓名）", "小明" not in page.inner_text("#auth-box") and page.locator("#logout-btn").count() == 1)
         check("學員首頁：個案練習與隨機客戶兩張卡", page.locator(".case-card").count() == 2)
         order = page.evaluate("""() => { const t = document.querySelector('#how-to-play'), m = document.querySelector('.exercise-head'); return !!t && !!m && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING); }""")
         check("學員首頁：先「怎麼玩」，再「選擇練習模式」", order and page.locator("#how-to-play .step").count() == 4 and page.locator("#how-to-play .actions3 b").count() == 3)
@@ -151,7 +151,7 @@ try:
         page.wait_for_timeout(400)
         check("舊的案例研究網址：主管被導向教材工作臺（案例研究已移除）", page.url.endswith("#/learning") and "案例研究" not in page.inner_text(".work-nav"))
         page.goto(URL + "#/team"); page.wait_for_selector(".learner-table, .team-grid, .page")
-        check("右上角顯示主管姓名；主管沒有「重新開始」", "主管：大遊艇" in page.inner_text("#auth-box") and not page.locator("#restart-btn").is_visible())
+        check("右上角只有登出（不顯示主管姓名）；主管沒有「重新開始」", "大遊艇" not in page.inner_text("#auth-box") and page.locator("#logout-btn").count() == 1 and not page.locator("#restart-btn").is_visible())
         check("主管首頁是學員成果", page.url.endswith("#/team"))
         page.click(".work-nav a[href='#/intel']"); page.wait_for_selector(".stats-panel")
         check("主管的防詐情報：有收錄表單與轉草稿，也有官方統計", page.locator(".feed-add").count() == 1 and page.locator(".feed-act button:has-text('轉成演練草稿')").count() >= 1)
@@ -170,7 +170,7 @@ try:
         hist = api("/history", headers={"x-supervisor": "s1", "x-supervisor-pin": "pw1"})
         check("主管端歷史／統計不含任何民眾演練", all(not x.get("public") for x in hist.get("sessions", [])) and all(x["id"] != sid for x in hist.get("sessions", [])))
         page.click("#logout-btn"); page.wait_for_selector("#login-btn")
-        page.click("#login-btn"); page.fill("#login-name", "小明"); page.click(".login-form button[type=submit]"); page.wait_for_selector("#case-start")
+        page.click("#login-btn"); page.fill("#login-name", "小明"); page.select_option("#login-group", "其他"); page.click(".login-form button[type=submit]"); page.wait_for_selector("#case-start")
         page.goto(URL + "#/learning"); page.reload(); page.wait_for_selector("#sw-list .learning-grid")
         check("學員看到審核結果：已發布，附主管回覆", "已發布" in page.inner_text("#sw-list") and "內容可用，已確認匿名。" in page.inner_text("#sw-list"))
         page.click("#sw-list button:has-text('演練這份教材')"); page.wait_for_selector("#q-input")

@@ -25,13 +25,13 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
 
 (async () => {
   console.log('四隻主管帳號（各自 PIN）');
-  const a = await boot(3451, { SUPERVISOR_PINS: '大遊艇:1111,黃以甯:2222,劉書翔:3333,賴伯恩:4444', SUPERVISOR_PIN: 'master-0' });
+  const a = await boot(3451, { SUPERVISOR_PINS: '大遊艇:1111,黃以寗:2222,劉書翔:3333,賴伯恩:4444', SUPERVISOR_PIN: 'master-0' });
   const mk = async (name, group) => (await a.call('POST', '/learners', { name, group })).j;
 
   await test('主管名單公開、不含 PIN；標示需要 PIN', async () => {
     const r = await a.call('GET', '/supervisors');
     assert.equal(r.s, 200);
-    assert.deepEqual(r.j.supervisors.map((x) => x.name), ['大遊艇', '黃以甯', '劉書翔', '賴伯恩']);
+    assert.deepEqual(r.j.supervisors.map((x) => x.name), ['大遊艇', '黃以寗', '劉書翔', '賴伯恩']);
     assert.equal(r.j.pinRequired, true);
     assert.ok(!JSON.stringify(r.j).includes('1111'));
     assert.equal(r.j.supervisors.filter((x) => x.admin).length, 1);
@@ -41,7 +41,7 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
     assert.equal((await a.call('GET', '/supervisor/me', null, as('s2', '1111'))).s, 401);
     assert.equal((await a.call('GET', '/supervisor/me', null, as('s2', 'xxxx'))).s, 401);
     const ok = await a.call('GET', '/supervisor/me', null, as('s2', '2222'));
-    assert.equal(ok.s, 200); assert.equal(ok.j.name, '黃以甯'); assert.equal(ok.j.admin, false);
+    assert.equal(ok.s, 200); assert.equal(ok.j.name, '黃以寗'); assert.equal(ok.j.admin, false);
     assert.equal((await a.call('GET', '/team', null, as('s4', '4444'))).s, 200);
     assert.equal((await a.call('GET', '/cases')).s, 200, '學員功能不需要 PIN');
   });
@@ -54,9 +54,20 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
   console.log('分班');
   let amy; let ben; let cat;
   await test('組別填主管姓名（可加班／組）會自動分到那位主管的班；其他組別維持未分班', async () => {
-    amy = await mk('小美', '黃以甯班'); ben = await mk('阿賓', '賴伯恩'); cat = await mk('小貓', '台北分行');
-    assert.equal(amy.className, '黃以甯'); assert.equal(ben.className, '賴伯恩'); assert.equal(cat.className, null);
-    assert.equal((await mk('小美', '黃以甯班')).id, amy.id, '同名同組別是同一人');
+    amy = await mk('小美', '黃以寗班'); ben = await mk('阿賓', '賴伯恩'); cat = await mk('小貓', '台北分行');
+    assert.equal(amy.className, '黃以寗'); assert.equal(ben.className, '賴伯恩'); assert.equal(cat.className, null);
+    assert.equal((await mk('小美', '黃以寗班')).id, amy.id, '同名同組別是同一人');
+  });
+  await test('組別選 A–D 分到對應主管的班（不分大小寫）；「其他」維持未分班', async () => {
+    const z = await boot(3457); // 另開一台，不影響後面依範圍計數的測試
+    try {
+      const mkz = async (name, group) => (await z.call('POST', '/learners', { name, group })).j;
+      const pairs = [['A', '黃以寗'], ['b', '劉書翔'], ['C', '賴伯恩'], ['D', '大遊艇']];
+      for (const [g, owner] of pairs) assert.equal((await mkz('代號' + g, g)).className, owner, `組別 ${g}`);
+      assert.equal((await mkz('代號其他', '其他')).className, null);
+      const list = (await z.call('GET', '/supervisors')).j.supervisors;
+      assert.deepEqual(list.map((x) => x.group), ['D', 'A', 'B', 'C']);
+    } finally { z.child.kill(); }
   });
   await test('依範圍檢視：我的班／未分班／全部，數字與名單一致', async () => {
     const mine = (await a.call('GET', '/team?scope=mine', null, as('s2', '2222'))).j;
@@ -84,7 +95,7 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
   await test('指派與強制放回限管理員；非管理員被擋', async () => {
     assert.equal((await a.call('POST', `/team/${cat.id}/owner`, { action: 'assign', to: 's2' }, as('s2', '2222'))).s, 403);
     const r = await a.call('POST', `/team/${cat.id}/owner`, { action: 'assign', to: 's2' }, as('s1', '1111'));
-    assert.equal(r.s, 200); assert.equal(r.j.ownerName, '黃以甯');
+    assert.equal(r.s, 200); assert.equal(r.j.ownerName, '黃以寗');
     assert.equal((await a.call('POST', `/team/${cat.id}/owner`, { action: 'assign', to: 's9' }, as('s1', '1111'))).s, 400);
     assert.equal((await a.call('POST', `/team/${cat.id}/owner`, { action: 'release' }, as('s1', '1111'))).s, 200, '管理員可放回別人的學員');
     assert.equal((await a.call('GET', '/team?scope=unclaimed', null, as('s1', '1111'))).j.learners.length, 1);
@@ -98,7 +109,7 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
     assert.equal((await a.call('GET', '/team?scope=mine', null, as('s4', '4444'))).j.team.count, 0, '賴伯恩的班沒有這筆');
     assert.equal((await a.call('GET', '/team?scope=all', null, as('s4', '4444'))).j.team.count, 1);
     const sum = (await a.call('GET', `/learners/${amy.id}/summary`)).j;
-    assert.equal(sum.learner.className, '黃以甯');
+    assert.equal(sum.learner.className, '黃以寗');
   });
   await test('清除全部資料只有管理員能做', async () => {
     assert.equal((await a.call('POST', '/reset-demo', { confirm: 'RESET' }, as('s2', '2222'))).s, 403);
@@ -129,8 +140,8 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
     g.child.kill();
   });
   await test('全形逗號冒號也能設定；設定寫錯時不會默默變成無驗證', async () => {
-    const f = await boot(3454, { SUPERVISOR_PINS: '大遊艇：1111，黃以甯：2222' });
-    assert.equal((await f.call('GET', '/supervisor/me', null, as('s2', '2222'))).j.name, '黃以甯');
+    const f = await boot(3454, { SUPERVISOR_PINS: '大遊艇：1111，黃以寗：2222' });
+    assert.equal((await f.call('GET', '/supervisor/me', null, as('s2', '2222'))).j.name, '黃以寗');
     f.child.kill();
     const w = await boot(3455, { SUPERVISOR_PINS: '大遊艇=1111' }); // 寫成等號：解析不出任何人
     assert.equal((await w.call('GET', '/supervisors')).j.pinRequired, true);
@@ -138,7 +149,7 @@ const as = (id, pin) => ({ 'x-supervisor': id, ...(pin ? { 'x-supervisor-pin': p
     w.child.kill();
   });
   await test('沒設 PIN 的主管不能用空 PIN 登入；只帶 PIN 不帶身分不能冒用別人的', async () => {
-    const g = await boot(3456, { SUPERVISOR_PINS: '大遊艇:1111,黃以甯:2222' });
+    const g = await boot(3456, { SUPERVISOR_PINS: '大遊艇:1111,黃以寗:2222' });
     assert.equal((await g.call('GET', '/supervisor/me', null, as('s3', ''))).s, 401);
     assert.equal((await g.call('GET', '/supervisor/me', null, as('s3', '1111'))).s, 401);
     assert.equal((await g.call('GET', '/supervisor/me', null, { 'x-supervisor-pin': '1111', 'cf-connecting-ip': '5.5.5.5' })).s, 401, '沒指定身分時，不能把別人的 PIN 當成管理員');
