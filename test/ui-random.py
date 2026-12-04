@@ -89,7 +89,7 @@ try:
         ask(page, "請問現在有沒有人在指示您怎麼操作這筆匯款？聽得懂嗎？", 3)
 
         print("\n[處置表單]")
-        check("三個選項：確認放款／待審查／請警方協助", all(page.get_by_role("radio", name=x).count() == 1 for x in ["確認放款", "待審查", "請警方協助"]))
+        check("三個選項：繼續辦理／待審查／請警方協助", all(page.get_by_role("radio", name=x).count() == 1 for x in ["繼續辦理", "待審查", "請警方協助"]))
         check("原本的「請主管處理」「繼續核對」已移除", "請主管處理" not in page.inner_text("body") and "等主管" not in page.inner_text("body"))
         check("一開始看不到「要審查什麼」欄位", not page.locator("#review").is_visible())
         page.get_by_role("radio", name="待審查").check()

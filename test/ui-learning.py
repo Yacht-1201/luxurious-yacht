@@ -134,7 +134,7 @@ def full_loop(page, shots):
     if shots:
         capture(page, "simulation")
     normal_url = page.url
-    finish(page, "確認放款", CLEAN_RATIONALE)
+    finish(page, "繼續辦理", CLEAN_RATIONALE)
     expect(page.locator(".summary.fit")).to_contain_text("符合本情境參考處置")
     expect(dimension(page, "查證與安全")).to_contain_text("有什麼資料可以核對？")
     expect(dimension(page, "查證與安全")).to_contain_text("改進建議")

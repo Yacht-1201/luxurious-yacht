@@ -220,13 +220,13 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.ok(fb.evaluation.mentions.some((m) => m.kind === 'unsupported' && m.clueId === 'A_THIRD_PARTY'));
       assert.equal(fb.evaluation.level, 'weak');
     });
-    await test('A：問到第三方介入後請警方協助＝理由引用關鍵疑點為符合、沒引用為可接受；確認放款＝不建議；待審查＝符合', async () => {
+    await test('A：問到第三方介入後請警方協助＝理由引用關鍵疑點為符合、沒引用為可接受；繼續辦理＝不建議；待審查＝符合', async () => {
       const s1 = await api.start('A'); await api.ask(s1.id, '現在有沒有人指示你操作？');
       assert.equal((await api.decide(s1.id, 'police', '客戶說有人正在電話中催他匯款。')).json.feedback.evaluation.level, 'fit');
       const s1b = await api.start('A'); await api.ask(s1b.id, '現在有沒有人指示你操作？');
       assert.equal((await api.decide(s1b.id, 'police', '我覺得這件事要請警方看一下。')).json.feedback.evaluation.level, 'acceptable');
       const s2 = await api.start('A'); await api.ask(s2.id, '現在有沒有人指示你操作？');
-      assert.equal((await api.decide(s2.id, 'continue', '先確認放款。')).json.feedback.evaluation.level, 'unfit');
+      assert.equal((await api.decide(s2.id, 'continue', '先繼續辦理。')).json.feedback.evaluation.level, 'unfit');
       const s3 = await api.start('A'); await api.ask(s3.id, '現在有沒有人指示你操作？');
       assert.equal((await api.decide(s3.id, 'pause', '有人在電話中催客戶匯款，先暫停。')).json.feedback.evaluation.level, 'fit');
     });
@@ -363,7 +363,7 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       assert.deepEqual(cmp.onlyInOriginal.map((g) => g.clueId), ['B_PURPOSE']);
       assert.equal(cmp.original.result.evaluation.level, 'weak');
       assert.equal(cmp.branch.result.evaluation.level, 'fit');
-      assert.equal(cmp.branch.result.decision.label, '確認放款');
+      assert.equal(cmp.branch.result.decision.label, '繼續辦理');
       // 原版本沒被改動
       const orig = await api.get(b.id);
       assert.deepEqual(orig.turns.map((t) => t.teller), ['誰提出這筆匯款？', '這筆錢是做什麼用的？']);

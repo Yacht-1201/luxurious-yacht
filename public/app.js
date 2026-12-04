@@ -400,7 +400,7 @@
         h('strong', null, it.title),
         h('p', { class: 'muted small feed-sum' }, it.summary),
         h('div', { class: 'feed-act' },
-          h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'),
+          h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, listSourceLabel(it)),
           h('a', { class: 'small', href: `#/intel/${it.id}`, 'data-detail': it.id }, '怎麼防範 →'), act));
     };
 
@@ -534,8 +534,8 @@
         h('h3', { class: 'actions3-title' }, '處置方式'),
         h('p', { class: 'muted small', style: 'margin:0' }, '問完之後，從下面三種處置選一種結案，並寫下理由。'),
         h('div', { class: 'actions3' },
-          h('div', { class: 'act-continue' }, h('b', null, '✅ 確認放款'), '資訊足夠、沒有疑點，讓客戶完成這筆匯款。'),
-          h('div', { class: 'act-pause' }, h('b', null, '⏸ 待審查'), '先不放款，並寫下要審查什麼（收款人、用途、文件…）。'),
+          h('div', { class: 'act-continue' }, h('b', null, '✅ 繼續辦理'), '資訊足夠、沒有疑點，讓客戶完成這筆匯款。'),
+          h('div', { class: 'act-pause' }, h('b', null, '⏸ 待審查'), '先暫緩辦理，並寫下要審查什麼（收款人、用途、文件…）。'),
           h('div', { class: 'act-police' }, h('b', null, '🚓 請警方協助'), '發現具體的詐騙跡象，報請警方協助，並寫下原因。'))),
       h('div', { class: 'exercise-head' }, h('h2', null, '選擇練習模式')),
       h('div', { class: 'mode-grid' }, caseMode, randomMode),
@@ -598,7 +598,7 @@
       h('strong', null, it.title),
       h('p', { class: 'muted small feed-sum' }, it.summary),
       h('div', { class: 'feed-act' },
-        h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, it.period ? `${it.period} ↗` : '查看來源 ↗'),
+        h('a', { class: 'small', href: it.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, listSourceLabel(it)),
         h('a', { class: 'btn small accent', href: `#/intel/${it.id}`, 'data-detail': it.id }, '怎麼防範 →')));
     const shown = intel.feed.slice(0, 6);
     const rest = intel.feed.slice(6);
@@ -619,6 +619,13 @@
       h('p', { class: 'muted small', style: 'margin-top:14px' }, '本頁整理自官方與主要新聞來源，人物與情境均為匿名摘要，僅供防詐教育。')));
   }
 
+  const listSourceLabel = (it) => (isSiteHome(it.sourceUrl) ? `${it.period ? `${it.period}・` : ''}官方網站首頁 ↗` : (it.period ? `${it.period} ↗` : '查看來源 ↗'));
+  const isSiteHome = (url) => { try { return new URL(url).pathname.replace(/\/+$/, '') === ''; } catch { return false; } };
+  const sourceLabel = (item) => {
+    const home = isSiteHome(item.sourceUrl);
+    const base = home ? '前往官方網站首頁' : '看原始來源';
+    return item.period ? `${item.period}・${base} ↗` : `${base} ↗`;
+  };
   async function renderIntelDetail(seq, id) {
     const data = await api(`/public/threat/${encodeURIComponent(id)}`);
     if (seq !== routeSeq) return;
@@ -634,10 +641,12 @@
           h('span', { class: `chip ${item.sourceKind === 'news' ? 'weak' : 'fit'}` }, item.sourceKind === 'news' ? '新聞來源' : '官方來源')),
         h('h1', null, item.title),
         h('p', null, item.summary),
-        h('a', { class: 'small', href: item.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, item.period ? `${item.period}・看原始來源 ↗` : '看原始來源 ↗')),
+        h('a', { class: 'small', href: item.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, sourceLabel(item)),
+        isSiteHome(item.sourceUrl) ? h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '這個連結是官方網站首頁，不是這一則的單篇文章；案例內容整理自該站公布的案例，細節請在站內查找。') : null),
       h('div', { class: 'card guide-key', id: 'guide-key' }, h('span', { class: 'tag' }, '一句話重點'), h('strong', null, g.oneLine),
-        g.caseNote ? h('p', { class: 'muted' }, g.caseNote) : null),
-      sec('這種手法是怎麼運作的', steps(g.how)),
+        g.caseNote ? h('p', { class: 'muted' }, h('b', null, '這則案例：'), g.caseNote) : null),
+      h('p', { class: 'muted small guide-scope', id: 'guide-scope' }, `下面的運作方式、警訊、預防與求助，是「${g.name}」這一大類手法的通用整理，不一定每一項都出現在上面這則案例；本案的事實以「這則案例」那段為準。`),
+      sec('這種手法是怎麼運作的（同類手法的一般流程）', steps(g.how)),
       sec('常見警訊，出現就先停下來', bullets(g.signs)),
       sec('哪些人比較容易上當', h('div', { class: 'guide-who' }, g.who.map((w) => h('div', { class: 'guide-who-item' }, h('strong', null, w.who), h('span', { class: 'muted small' }, w.why))))),
       sec('怎麼預防', bullets(g.prevent)),
@@ -946,7 +955,7 @@
           h('div', { class: 'pub-list' },
             h('button', { class: 'pub-item', type: 'button', id: 'pub-random', onclick: () => startPublic('RANDOM') }, h('strong', null, '🎲 隨機客戶'), h('span', { class: 'muted small' }, '系統隨機抽一位客人')),
             data.tellerCases.map((c) => h('button', { class: 'pub-item', type: 'button', 'data-case': c.id, onclick: () => startPublic(c.id) }, h('strong', null, c.label.replace(/^案例 C\d+：/, '')), h('span', { class: 'muted small' }, '固定情境')))),
-          h('p', { class: 'muted small' }, '民眾體驗使用固定規則模擬客人的回答，不需要登入，也不會記錄成績。'))),
+          h('p', { class: 'muted small' }, '民眾體驗全程使用固定規則（沒有 AI）模擬客人的回答，不需要登入，也不會記錄成績。櫃員演練是另一個功能，用的是哪種模式會標示在演練頁最上方。'))),
       h('section', { class: 'section' }, h('h2', null, '記住這幾件事'), tipList(data.universalTips),
         h('div', { class: 'card pub-hotline' }, h('strong', null, `${data.hotline}：遇到可疑訊息或電話，先撥 165 問。`))),
       h('p', { class: 'muted small' }, '想了解最近流行的詐騙手法與官方統計，請看 ', h('a', { href: '#/intel' }, '防詐情報'), '。')));
@@ -1389,8 +1398,8 @@
       : h('p', { class: 'empty' }, '還沒有取得任何資訊。向客戶發問後，取得的資訊會出現在這裡。');
 
     const choices = [
-      ['continue', '確認放款', '資料足夠、沒有疑點，讓客戶完成這筆匯款。'],
-      ['pause', '待審查', '先不放款，並寫下你要審查什麼（收款人、用途、文件…）。'],
+      ['continue', '繼續辦理', '資料足夠、沒有疑點，讓客戶完成這筆匯款。'],
+      ['pause', '待審查', '先暫緩辦理，並寫下你要審查什麼（收款人、用途、文件…）。'],
       ['police', '請警方協助', '發現具體的詐騙跡象，報請警方協助，並寫下原因。'],
     ];
     const review = h('textarea', { id: 'review', maxlength: '200', rows: '2', placeholder: '要審查什麼？例如：收款人是誰、款項用途、有沒有可核對的文件或公文…', 'aria-label': '要審查的項目' });

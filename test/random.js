@@ -171,7 +171,7 @@ const resistSet = (profile) => new Set(random.pool.lines.resist[profile]);
   await test('重練分支沿用同一位客戶（投入程度與已問過的線索一致）', async () => {
     const s = mk('C04', 'youth', 'hooked');
     await ask(s, THIRD);
-    engine.submitDecision(s, 'continue', '先確認放款看看。');
+    engine.submitDecision(s, 'continue', '先繼續辦理看看。');
     const b = engine.createBranch(s, 'END');
     assert.equal(b.profile, 'youth'); assert.equal(b.stance, 'hooked'); assert.equal(b.random, true);
     const t = await ask(b, THIRD);

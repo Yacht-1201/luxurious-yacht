@@ -1,5 +1,5 @@
 'use strict';
-// 處置步驟：確認放款／待審查（要寫審查什麼）／請警方協助（要寫原因），以及「理由分」。
+// 處置步驟：繼續辦理／待審查（要寫審查什麼）／請警方協助（要寫原因），以及「理由分」。
 // 規則模擬模式，不連網、不用 AWS。
 const { spawn } = require('node:child_process');
 const path = require('node:path');
@@ -30,10 +30,10 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
       assert.equal(ok.j.feedback.decision.review, '收款人身分與用途');
       assert.equal(ok.j.feedback.decision.label, '待審查');
     });
-    await test('確認放款、請警方協助只要寫理由／原因，不需要審查項目；舊的「請主管協助」不能再選', async () => {
+    await test('繼續辦理、請警方協助只要寫理由／原因，不需要審查項目；舊的「請主管協助」不能再選', async () => {
       const a = await begin('C07', ['你有什麼資料可以核對？']);
       const r = await decide(a.id, 'continue', '租約與收款人相符，資料可核對。');
-      assert.equal(r.s, 200); assert.equal(r.j.feedback.decision.label, '確認放款'); assert.equal(r.j.feedback.decision.review, undefined);
+      assert.equal(r.s, 200); assert.equal(r.j.feedback.decision.label, '繼續辦理'); assert.equal(r.j.feedback.decision.review, undefined);
       const b = await begin('C01', ['現在有沒有人在指示你操作？']);
       const p = await decide(b.id, 'police', '客戶說有人在電話裡指示他匯款。');
       assert.equal(p.s, 200); assert.equal(p.j.feedback.decision.label, '請警方協助');
