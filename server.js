@@ -169,6 +169,7 @@ async function api(req, res, url) {
     return send(res, 200, csv, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`ShieldLab-${name}.csv`)}` });
   }
   if (parts[0] === 'team' && method === 'GET' && parts.length === 1) return send(res, 200, team.overview(req.supervisor, url.searchParams.get('scope') || 'all'));
+  if (parts[0] === 'team' && method === 'POST' && parts[2] === 'pin-reset' && parts.length === 3) return send(res, 200, team.resetPin(req.supervisor, parts[1]));
   if (parts[0] === 'team' && method === 'POST' && parts[2] === 'owner' && parts.length === 3) return send(res, 200, team.setOwner(req.supervisor, parts[1], await readBody(req)));
   if (parts[0] === 'team' && method === 'GET' && parts.length === 2) return send(res, 200, team.summary(parts[1], true));
   if (parts[0] === 'threat-intel' && method === 'GET' && parts.length === 1) return send(res, 200, threat.view());

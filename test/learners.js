@@ -19,11 +19,11 @@ async function boot(port, extra = {}) {
     const r = await fetch(`http://localhost:${port}/api${p}`, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), ...headers }, body: b ? JSON.stringify(b) : undefined });
     return { s: r.status, j: await r.json() };
   };
-  return { child, call };
+  return { child, call, file: env.SESSIONS_FILE };
 }
 
 (async () => {
-  const { child, call } = await boot(3433);
+  const { child, call, file } = await boot(3433);
   const play = async (learnerId, caseId, choice, why, questions = ['現在有沒有人指示你操作？']) => {
     const s = (await call('POST', '/sessions', { caseId, learnerId })).j;
     for (const q of questions) await call('POST', `/sessions/${s.id}/ask`, { text: q });
@@ -128,29 +128,58 @@ async function boot(port, extra = {}) {
     const lcsv = await (await fetch(`http://localhost:3433/api/export/learners`)).text();
     assert.ok(lcsv.includes('訂正平均進步') && lcsv.includes('最近一次訂正後分數'), '學員 CSV 有訂正欄位');
   });
-  await test('註冊／登入分開：同名不能重複註冊、已註冊只輸入姓名即可、沒註冊過不會自動建立', async () => {
-    const reg = (name, group) => call('POST', '/learners', { action: 'register', name, group });
-    const login = (name, group) => call('POST', '/learners', { action: 'login', name, group });
+  await test('註冊／登入分開：同名不能重複註冊、已註冊用姓名＋PIN、沒註冊過不會自動建立', async () => {
+    const reg = (name, group, pin = '1234') => call('POST', '/learners', { action: 'register', name, group, pin });
+    const login = (name, pin = '1234', group) => call('POST', '/learners', { action: 'login', name, group, pin });
     assert.equal((await login('林新生')).s, 404, '沒註冊過不能用已有帳號登入');
     assert.equal((await reg('林新生', '')).s, 400, '註冊要選組別');
+    assert.equal((await reg('林新生', 'A', '12')).s, 400, 'PIN 要 4 位數字');
+    assert.equal((await reg('林新生', 'A', 'abcd')).s, 400, 'PIN 要是數字');
     const a = await reg('林新生', 'A');
-    assert.equal(a.s, 200); assert.equal(a.j.group, 'A');
+    assert.equal(a.s, 200); assert.equal(a.j.group, 'A'); assert.equal(a.j.pin, undefined, '回應不含 PIN');
     const dup = await reg(' 林　新生 ', '其他');
     assert.equal(dup.s, 409, '同名（忽略空白、全形空白）不能再用別的組別註冊'); assert.ok(dup.j.error.includes('已有帳號'));
     const again = await login('林新生');
-    assert.equal(again.s, 200); assert.equal(again.j.id, a.j.id); assert.equal(again.j.group, 'A', '只輸入姓名，組別沿用註冊時的');
+    assert.equal(again.s, 200); assert.equal(again.j.id, a.j.id); assert.equal(again.j.group, 'A', '組別沿用註冊時的');
     assert.equal((await login('ＬＩＮ新生')).s, 404);
     assert.equal((await login('林 新生')).j.id, a.j.id, '忽略空白');
     assert.equal(new Set((await call('GET', '/team?scope=all&demo=exclude')).j.learners.filter((l) => l.name === '林新生').map((l) => l.id)).size, 1, '只有一位林新生');
   });
-  await test('舊資料有同名不同組：只輸入姓名時要選組別', async () => {
+  await test('PIN：輸錯被擋、輸錯 5 次鎖定、不會把 PIN 明碼存起來、舊同名帳號也要 PIN', async () => {
+    const reg = (name, group, pin) => call('POST', '/learners', { action: 'register', name, group, pin });
+    const login = (name, pin, group) => call('POST', '/learners', { action: 'login', name, group, pin });
+    const a = (await reg('陳密碼', 'A', '4321')).j;
+    assert.equal((await login('陳密碼', '0000')).s, 401, 'PIN 錯誤');
+    assert.equal((await login('陳密碼', '')).s, 401, '沒填 PIN');
+    assert.equal((await login('陳密碼', '4321')).j.id, a.id);
+    for (let i = 0; i < 5; i += 1) await login('陳密碼', '9999');
+    const locked = await login('陳密碼', '4321');
+    assert.equal(locked.s, 429, '連續輸錯 5 次後，連正確 PIN 也暫時不能登入');
+    const raw = require('fs').readFileSync(file, 'utf8');
+    assert.ok(!raw.includes('4321'), '資料檔不存 PIN 明碼');
+    // 舊帳號（沒有 PIN）：第一次登入要設 PIN；設完之後同樣要 PIN
+    const old = (await call('POST', '/learners', { name: '舊帳號', group: 'A' })).j;
+    const ask = await call('POST', '/learners', { action: 'login', name: '舊帳號' });
+    assert.equal(ask.s, 409); assert.ok(ask.j.error.includes('還沒設定 PIN'));
+    assert.equal((await login('舊帳號', '5566')).j.id, old.id, '第一次登入就設定 PIN');
+    assert.equal((await login('舊帳號', '1111')).s, 401);
+    assert.equal((await login('舊帳號', '5566')).j.id, old.id);
+    assert.equal((await call('POST', '/learners', { name: '舊帳號', group: 'A' })).s, 401, '舊的免 PIN 登入方式也不能冒用有 PIN 的帳號');
+    // 主管重設
+    const rs = await call('POST', `/team/${old.id}/pin-reset`);
+    assert.equal(rs.s, 200);
+    assert.equal((await login('舊帳號', '5566')).s, 200, '重設後輸入的 4 位數成為新 PIN');
+    assert.equal((await login('舊帳號', '5566')).s, 200); assert.equal((await login('舊帳號', '7788')).s, 401);
+    assert.equal((await call('POST', '/team/nope/pin-reset')).s, 404);
+  });
+  await test('舊資料有同名不同組：要選組別（並輸入 PIN）', async () => {
     const x = (await call('POST', '/learners', { name: '同名舊', group: 'A' })).j;
     const y = (await call('POST', '/learners', { name: '同名舊', group: '其他' })).j;
     assert.notEqual(x.id, y.id, '舊的（沒帶 action）行為仍會建出兩位');
-    const ask = await call('POST', '/learners', { action: 'login', name: '同名舊' });
+    const ask = await call('POST', '/learners', { action: 'login', name: '同名舊', pin: '1234' });
     assert.equal(ask.s, 200); assert.deepEqual([...ask.j.choose].sort(), ['A', '其他']);
-    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: '其他' })).j.id, y.id);
-    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: 'A' })).j.id, x.id);
+    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: '其他', pin: '1234' })).j.id, y.id);
+    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: 'A', pin: '1234' })).j.id, x.id);
   });
   child.kill();
 

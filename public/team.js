@@ -200,6 +200,10 @@ window.shieldTeamViews = function ({ h, api, go, getSup, supLogout }) {
       if (scope === 'all') bits.push(h('span', { class: `chip ${l.owner ? (mineRow ? 'fit' : 'kind') : 'weak'}` }, l.ownerName ? `${l.ownerName} 的班` : '未分班'));
       if (!l.owner) bits.push(h('button', { class: 'btn small', type: 'button', onclick: () => act(l.id, { action: 'claim' }) }, '認領'));
       else if (mineRow || sup.admin) bits.push(h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => act(l.id, { action: 'release' }) }, '放回'));
+      if (mineRow || sup.admin || !l.owner) bits.push(h('button', { class: 'btn small ghost dark', type: 'button', 'aria-label': `重設 ${l.name} 的 PIN`, onclick: async () => {
+        if (!window.confirm(`重設「${l.name}」的 PIN？他下次登入時要輸入新的 4 位數字。`)) return;
+        try { await api(`/team/${l.id}/pin-reset`, { method: 'POST' }); window.alert(`已重設。請${l.name}下次登入時，在 PIN 欄輸入新的 4 位數字。`); } catch (e) { window.alert(e.message); }
+      } }, '重設 PIN'));
       if (sup.admin) {
         const pick = h('select', { 'aria-label': `指派 ${l.name}`, onchange: (e) => { if (e.target.value !== '-') act(l.id, { action: 'assign', to: e.target.value }); } },
           h('option', { value: '-' }, '指派…'), d.supervisors.filter((x) => x.id !== l.owner).map((x) => h('option', { value: x.id }, x.name)));

@@ -461,6 +461,7 @@
       const reg = mode === 'register';
       const name = h('input', { id: `${prefix}-name`, maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名', autocomplete: 'off' });
       const group = reg ? groupSelect(`${prefix}-group`) : null;
+      const pin = h('input', { id: `${prefix}-pin`, type: 'password', inputmode: 'numeric', pattern: '[0-9]{4}', maxlength: 4, required: true, placeholder: '4 位數字', 'aria-label': reg ? '設定 4 位數 PIN' : 'PIN', autocomplete: reg ? 'new-password' : 'current-password' });
       const err = h('p', { class: 'sup-err', role: 'alert' });
       const pickBox = h('div', { class: 'auth-pick', hidden: true });
       const modes = h('div', { class: 'auth-modes', role: 'tablist', 'aria-label': '有沒有註冊過' },
@@ -468,14 +469,14 @@
           type: 'button', role: 'tab', id: `${prefix}-mode-${k}`, class: `auth-mode${mode === k ? ' on' : ''}`, 'aria-selected': mode === k ? 'true' : 'false',
           onclick: () => { mode = k; render(); } }, t)));
       const hint = h('p', { class: 'muted small', style: 'margin:0' }, reg
-        ? '第一次使用請輸入姓名並選組別（組別請根據你的主管選擇）。註冊後，下次只要輸入姓名就能登入；同一個姓名只能註冊一次。'
-        : '已經註冊過的話，只要輸入你的姓名就能登入，成績會接著記在你的名下。');
+        ? '第一次使用請輸入姓名、選組別（請根據你的主管選擇），並設定一組 4 位數 PIN。下次用姓名＋PIN 就能登入；同一個姓名只能註冊一次。'
+        : '已經註冊過的話，輸入姓名和你的 4 位數 PIN 就能登入。舊帳號第一次登入：在 PIN 欄輸入你想用的 4 位數字，就會設定好。忘記 PIN 請主管幫你重設。');
       const submit = h('button', { class: 'btn', type: 'submit', id: `${prefix}-submit` }, reg ? '註冊並開始' : label);
       const form = h('form', { class: 'login-form', 'aria-label': reg ? '學員註冊' : '學員登入' }, modes, hint,
-        h('label', null, '姓名 ', name), reg ? h('label', null, '組別 ', group) : null, pickBox, err,
+        h('label', null, '姓名 ', name), reg ? h('label', null, '組別 ', group) : null, h('label', null, reg ? '設定 PIN ' : 'PIN ', pin), pickBox, err,
         h('div', { class: 'sup-actions' }, submit, cancel || null));
       async function send(extraGroup) {
-        const body = reg ? { action: 'register', name: name.value, group: group.value } : { action: 'login', name: name.value, group: extraGroup };
+        const body = reg ? { action: 'register', name: name.value, group: group.value, pin: pin.value } : { action: 'login', name: name.value, group: extraGroup, pin: pin.value };
         const me = await api('/learners', { method: 'POST', body });
         if (me.choose) {
           // 舊資料裡有同名不同組的人：請他再選自己的組別
