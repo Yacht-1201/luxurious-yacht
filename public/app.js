@@ -738,7 +738,7 @@
     const r = role();
     const restartBtn = document.getElementById('restart-btn');
     if (restartBtn) restartBtn.hidden = r === 'supervisor';
-    if (r === 'public') { box.append(h('button', { class: 'btn accent small', type: 'button', id: 'login-btn', onclick: () => openLogin('learner') }, '學員主管登入')); return; }
+    if (r === 'public') { box.append(h('button', { class: 'btn accent small', type: 'button', id: 'login-btn', onclick: () => openLogin('learner') }, '主管/學員登入')); return; }
     box.append(h('button', { class: 'btn ghost small', type: 'button', id: 'logout-btn', onclick: logout }, '登出'));
   }
   function refreshChrome() { renderNav(); renderAuth(); }
