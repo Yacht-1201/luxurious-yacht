@@ -283,18 +283,25 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
     }
 
     console.log('\n[重新開始] 不帶入上一案資料');
-    await test('重新開始會刪除演練與分支；下一案從零開始', async () => {
+    await test('已結案的成績與重練分支不能刪除；放棄未結案的對話可以；下一案從零開始', async () => {
       const a = await api.start('A');
       await api.ask(a.id, '現在有沒有人指示你操作？');
       await api.decide(a.id, 'pause', '有人在電話中催他匯款，先暫停。');
       const br = (await api.call('POST', `/sessions/${a.id}/branch`, { turnId: 'T1' })).json;
-      assert.equal((await api.call('DELETE', `/sessions/${a.id}`)).status, 200);
-      assert.equal((await api.call('GET', `/sessions/${a.id}`)).status, 404);
-      assert.equal((await api.call('GET', `/sessions/${br.id}`)).status, 404, '分支也應一併清除');
+      const refuse = await api.call('DELETE', `/sessions/${a.id}`);
+      assert.equal(refuse.status, 409); assert.ok(refuse.json.error.includes('不能刪除'));
+      assert.equal((await api.call('DELETE', `/sessions/${br.id}`)).status, 200, '未結案的重練分支可以放棄');
+      assert.equal((await api.call('GET', `/sessions/${br.id}`)).status, 404);
+      const kept = await api.call('GET', `/sessions/${a.id}`);
+      assert.equal(kept.status, 200, '已結案的原始成績要留著'); assert.equal(kept.json.status, 'finished'); assert.ok(kept.json.decision);
+      const open = await api.start('A');
+      assert.equal((await api.call('DELETE', `/sessions/${open.id}`)).status, 200);
+      assert.equal((await api.call('GET', `/sessions/${open.id}`)).status, 404);
       const b = await api.start('B');
       assert.equal(b.turns.length, 0); assert.equal(b.obtained.length, 0); assert.equal(b.decision, null); assert.equal(b.branches.length, 0);
       const persisted = fs.readFileSync(api.sessionsFile, 'utf8');
-      assert.ok(!persisted.includes(a.id) && !persisted.includes('我先暫停'), '落地檔仍殘留舊資料');
+      assert.ok(!persisted.includes(open.id) && !persisted.includes(br.id), '放棄的未結案對話不該留在落地檔');
+      assert.ok(persisted.includes(a.id), '已結案的成績要留在落地檔');
     });
     await test('同一時間的兩個演練互不影響', async () => {
       const a = await api.start('A'); const b = await api.start('B');

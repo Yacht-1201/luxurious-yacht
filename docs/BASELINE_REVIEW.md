@@ -84,7 +84,7 @@ data/  intents.json、badges.json、cases/case-a.json、case-b.json、attachment
 | `GET /api/cases` | 選案清單，只回 `id／label／notice`，不含任何案情。 |
 | `POST /api/sessions` `{caseId}` | 建立演練。 |
 | `GET /api/sessions/:id` | 公開視圖（`publicSession`）：對話、已取得資訊、`pressure`、分支清單；**進行中不含星等／分數／案情／期望處置**。 |
-| `DELETE /api/sessions/:id` | 「重新開始」：連同其重練分支一起刪除（從最上層根節點刪整棵）。 |
+| `DELETE /api/sessions/:id` | 只放棄「還沒結案」的對話（再抽一位、換設定、重新開始）；已結案的成績或其底下有已結案的重練，一律回 409「已結案的成績不能刪除」。 |
 | `POST /api/sessions/:id/ask` `{text}` | 發問一輪。 |
 | `POST /api/sessions/:id/decision` `{choice, rationale}` | 提交處置（`continue｜pause｜supervisor`，理由 4–200 字）並結案。 |
 | `GET /api/sessions/:id/feedback` | 結案回饋（星等、分數、徽章、時間軸、案情真相…）；未結案回 409。 |
@@ -132,7 +132,7 @@ data/  intents.json、badges.json、cases/case-a.json、case-b.json、attachment
 | 星等／分數／稱號／8 種徽章；回放時間軸；「最有價值的一問／最可惜的一刻」 | 完成 | API＋UI 測試 |
 | 櫃台場景（客戶表情、排隊、叫號）、耐心條、證據儀表 | 完成 | UI 測試＋人工看截圖 |
 | 重練分支（從任一輪發問前重問）＋並排比較（含兩邊星等分數與增減分） | 完成 | API＋UI 測試 |
-| 重新開始（清除演練與分支，落地檔不殘留舊資料） | 完成 | API 測試（檢查落地檔） |
+| 重新開始／選擇下一個情境（不刪已結案成績；只放棄未結案對話，落地檔不殘留） | 完成 | API 測試（檢查落地檔） |
 | 成績卡 PNG 下載（canvas；不含案情與對話內容） | 完成 | UI 測試（驗 PNG 檔頭）；人工看過 1 張 |
 | 模式誠實標示（徽章與橫幅依「實際」模式變色；每輪標籤；Bedrock 失敗時改標「呼叫失敗…目前實際使用規則模擬」，恢復後自動切回） | 完成 | API＋UI（假 SDK） |
 | 動畫只播新內容；`prefers-reduced-motion` 關閉動畫 | 完成 | UI 測試（檢查 computed animation） |

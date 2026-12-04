@@ -120,6 +120,18 @@ try:
         page.screenshot(path=f"{SHOTS}/4-result.png", full_page=True)
         page.locator(".customer-review").screenshot(path=f"{SHOTS}/4b-review.png")
 
+        print("\n[結案後離開：不刪成績]")
+        done_id = page.url.split("#/s/")[1].split("?")[0]
+        status_of = lambda i: page.evaluate("async (i) => (await fetch('/api/sessions/' + i)).status", i)
+        check("結果頁按鈕叫「選擇下一個情境」（舊的「重新開始，選另一個案例」已移除）", page.get_by_role("button", name="選擇下一個情境").count() == 1 and "重新開始，選另一個案例" not in page.inner_text("body"))
+        page.get_by_role("button", name="選擇下一個情境").click(); page.wait_for_selector("#random-start")
+        check("選擇下一個情境：回到選案頁，剛結案的成績還在（沒有被刪除）", status_of(done_id) == 200 and page.evaluate("async (i) => (await (await fetch('/api/sessions/' + i)).json()).status", done_id) == "finished")
+        page.goto(URL + "#/s/" + done_id); page.wait_for_selector("#reveal-btn, .reveal-zone", state="attached")
+        page.click("#restart-btn"); page.wait_for_selector("#random-start")
+        check("右上「重新開始」：結案成績同樣保留", status_of(done_id) == 200)
+        check("伺服器拒絕刪除已結案成績（409）", page.evaluate("async (i) => (await fetch('/api/sessions/' + i, { method: 'DELETE' })).status", done_id) == 409)
+        page.goto(URL + "#/s/" + done_id); page.wait_for_selector("#reveal-btn, .reveal-zone", state="attached")
+
         print("\n[換一位／換題型]")
         page.click("#random-start") if page.locator("#random-start").count() else page.goto(URL + "#/")
         page.wait_for_selector("#random-start"); page.click("#random-start"); page.wait_for_selector("#opt-reroll")
