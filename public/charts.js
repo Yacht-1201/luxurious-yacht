@@ -1,6 +1,8 @@
 'use strict';
-// ShieldLab 自製圖表：純 SVG，不依賴任何外部套件（CSP 只允許 script-src 'self'）。
-// 每張圖都帶 role="img"、<title> 與 aria-label，數字同時直接標在圖上，不靠顏色單獨傳達。
+// ShieldLab 自製圖表：純 SVG，繪圖本身不依賴外部套件。
+// 每張圖一建立就帶 role="img"、<title>、aria-label 與正確數字文字（同步讀 DOM 的測試不受動畫影響）。
+// 動態遙測：motion-core.js 開啟動態時（GSAP 由 CDN 載入），圖表進入可視範圍才由 GSAP + ScrollTrigger 播放展開動畫；
+// 動畫只改 transform／筆畫偏移，最後狀態與原圖相同；減少動態、CDN 未載入或自動化測試時完全不動。
 window.shieldCharts = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const COLOR = {
@@ -188,5 +190,45 @@ window.shieldCharts = (() => {
       el('circle', { cx: xAt(last), cy: yAt(values[last]), r: 3.5, fill: COLOR.accent, stroke: '#fff', 'stroke-width': 1.5 }));
   }
 
-  return { COLOR, LEVEL_COLOR, heatmap, spark, hbars, gauge, stackbar, radar, line, donut };
+  // 進場動畫：依圖表種類展開；同一張圖只播一次
+  function animate(svg) {
+    const M = window.ShieldMotion; const gsap = window.gsap;
+    if (!svg || !M || !M.enabled || !gsap || svg.dataset.animated) return;
+    svg.dataset.animated = '1';
+    const kind = svg.dataset.chart || (svg.classList.contains('spark') ? 'spark' : '');
+    const play = () => {
+      try {
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        const draw = (nodes, d = 0.9) => nodes.forEach((n) => {
+          if (typeof n.getTotalLength !== 'function') return;
+          const len = n.getTotalLength(); if (!len) return;
+          tl.fromTo(n, { strokeDasharray: len, strokeDashoffset: len }, { strokeDashoffset: 0, duration: d, clearProps: 'strokeDasharray,strokeDashoffset' }, 0);
+        });
+        const strokes = [...svg.querySelectorAll('path, polyline')].filter((n) => (n.getAttribute('fill') === 'none' || !n.getAttribute('fill')) && n.getAttribute('stroke') && !n.getAttribute('stroke-dasharray'));
+        if (kind === 'hbars' || kind === 'stackbar') {
+          tl.from(svg.querySelectorAll('rect'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.8, stagger: 0.04, clearProps: 'transform' }, 0);
+        } else if (kind === 'heatmap') {
+          tl.from(svg.querySelectorAll('rect'), { opacity: 0, scale: 0.6, transformOrigin: '50% 50%', duration: 0.45, stagger: { each: 0.008, from: 'start' }, clearProps: 'transform,opacity' }, 0);
+        } else if (kind === 'radar') {
+          tl.from(svg.querySelectorAll('polygon[fill-opacity]'), { scale: 0, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(1.4)', clearProps: 'transform' }, 0);
+        } else if (kind === 'gauge' || kind === 'donut') {
+          draw(strokes, 1.1);
+          tl.from(svg.querySelectorAll('circle'), { opacity: 0, duration: 0.5, clearProps: 'opacity' }, 0);
+        } else if (kind === 'line' || kind === 'spark') {
+          draw(strokes, 1.0);
+          tl.from(svg.querySelectorAll('circle'), { scale: 0, transformOrigin: '50% 50%', duration: 0.4, stagger: 0.05, ease: 'back.out(2)', clearProps: 'transform' }, 0.3);
+        }
+      } catch { /* 動畫失敗不影響圖表 */ }
+    };
+    const ST = window.ScrollTrigger;
+    if (ST) ST.create({ trigger: svg, start: 'top 92%', once: true, onEnter: play });
+    else play();
+  }
+  const api = { COLOR, LEVEL_COLOR, heatmap, spark, hbars, gauge, stackbar, radar, line, donut };
+  for (const k of ['heatmap', 'spark', 'hbars', 'gauge', 'stackbar', 'radar', 'line', 'donut']) {
+    const fn = api[k];
+    api[k] = (...args) => { const svg = fn(...args); try { svg.setAttribute('data-chart', k); } catch { /* 不影響圖表 */ } return svg; };
+  }
+  api.animate = animate;
+  return api;
 })();

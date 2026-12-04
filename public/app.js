@@ -182,6 +182,7 @@
     document.getElementById('doc-title').textContent = att.title;
     document.getElementById('doc-frame').src = att.url;
     d.showModal();
+    if (window.ShieldMotion) window.ShieldMotion.xray(d); // 純視覺 HUD，不碰 sandbox 的 iframe
   }
   document.getElementById('doc-close').addEventListener('click', () => document.getElementById('doc-dialog').close());
   document.getElementById('doc-dialog').addEventListener('close', () => { document.getElementById('doc-frame').src = 'about:blank'; });
@@ -1047,9 +1048,10 @@
     let all = false;
     function paint() {
       const list = all ? hints : hints.slice(0, SHOW);
-      body.replaceChildren(...list.map((x, i) => h('div', { class: 'hint-item' },
+      // replaceChildren 會把 null 當成文字「null」顯示，所以先濾掉
+      body.replaceChildren(...[...list.map((x, i) => h('div', { class: 'hint-item' },
         h('div', { class: 'hint-topic' }, h('b', null, `${i + 1}. ${x.topic}`)))),
-      hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null);
+      hints.length > SHOW && !all ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { all = true; paint(); } }, `再看其餘 ${hints.length - SHOW} 個方向`) : null].filter(Boolean));
     }
     if (!stale) paint();
     return h('details', { class: 'hint-box', open: !stale && hints.length ? true : null },
@@ -1236,6 +1238,7 @@
     const sceneOpts = { mood: p.mood, queue: p.queue, ticket: p.ticket, patience: p.patience, look: s.look, wait: waitSec(), grumble: s.timer && s.timer.flow ? s.timer.flow.grumbleSec : null };
     const expr = window.Scene.expressionOf(p.mood, p.patience);
     const scene = sceneEl(sceneOpts);
+    if (window.Scene.enhance) window.Scene.enhance(scene, { expression: expr, patience: p.patience });
     const moodTag = h('span', { class: `mood-tag ${expr}` }, `客戶看起來：${window.Scene.label(expr)}`);
     const opts = drillOptions(s);
 
@@ -1436,6 +1439,7 @@
       submit.disabled = true;
       try {
         await api(`/sessions/${s.id}/decision`, { method: 'POST', body: { choice, rationale: rationale.value, review: choice === 'pause' ? review.value : undefined } });
+        if (window.ShieldMotion) window.ShieldMotion.emit('shield:shockwave', { choice });
         if (activeRoute !== routeSeq) return;
         if (s.branchOf) go(`#/compare/${s.branchOf}/${s.id}`); else go(`#/s/${s.id}`);
       } catch (ex) { err.textContent = ex.message; } finally { submit.disabled = false; }
@@ -1824,6 +1828,8 @@
 
     function doReveal({ animate }) {
       zone.hidden = false;
+      // 案情已揭曉：這時才把案例的真實風險送給背景（進行中不洩漏）
+      if (window.ShieldMotion) window.ShieldMotion.emit('shield:risk', { level: { risk: 0.95, uncertain: 0.55, normal: 0.12 }[fb.category] ?? 0.3 });
       if (!s.public) coach.load();
       dash.load();
       revealBtn.hidden = true;
@@ -1928,6 +1934,7 @@
   async function route() {
     const mine = routeSeq + 1;
     await routeCore();
+    if (mine === routeSeq && window.ShieldMotion) window.ShieldMotion.afterRender();
     // 保險：任何分支若沒畫出東西，不要留下空白頁
     if (mine === routeSeq && !$app.firstChild) {
       put(h('div', { class: 'card' }, h('h2', null, '這個頁面沒有顯示內容'), h('p', null, '請按「重新載入」。若仍然空白，請把網址和你目前的身分（民眾、學員或主管）告訴負責人。'),
@@ -1936,6 +1943,7 @@
   }
   async function routeCore() {
     const seq = ++routeSeq;
+    if (window.ShieldMotion) window.ShieldMotion.emit('shield:route', { hash: location.hash });
     speech.stop();
     clear($app);
     put(h('div', { class: 'loading' }, '載入中…'));

@@ -77,5 +77,49 @@
     root.append(bar, body);
     return { el: root, wait: t + 0.1 };
   }
-  window.PubStage = { build, SETTINGS, AVATARS: Object.keys(AV) };
+  // 話術辨識（只在民眾作答後顯示，避免提前給答案）：依台詞關鍵字標出常見詐騙手法
+  const TACTICS = [
+    [/保證|穩賺|獲利|翻倍|報酬|老師帶/, '保證獲利話術'],
+    [/不要告訴|保密|別跟|不能說|偵查不公開/, '要求保密'],
+    [/馬上|立刻|今天|限時|來不及|最後|快點|現在就/, '製造急迫'],
+    [/檢察官|法院|警察|監管|凍結|洗錢|涉案|通緝/, '假冒公權力'],
+    [/匯款|轉帳|匯到|轉到|點數|代墊|保證金|手續費|解凍/, '要求付款'],
+    [/點連結|下載|APP|驗證碼|密碼|帳號/, '騙取資料'],
+  ];
+  // mountScrollStage(root)：捲動時舞台微幅 3D 轉場、台詞依序聚焦；民眾作答（.pub-fb 出現）後，浮現話術警示標籤。
+  function mountScrollStage(root) {
+    if (!root || root.dataset.scrollStage) return;
+    root.dataset.scrollStage = '1';
+    const M = window.ShieldMotion; const gsap = window.gsap; const ST = window.ScrollTrigger;
+    const rows = [...root.querySelectorAll('.ps-row')];
+    for (const row of rows) {
+      const bubble = row.querySelector('.ps-bubble'); if (!bubble) continue;
+      const hit = TACTICS.find(([re]) => re.test(bubble.textContent || ''));
+      if (!hit) continue;
+      const pill = el('span', 'ps-callout', `⚠ ${hit[1]}`); pill.hidden = true;
+      row.querySelector('.ps-say').append(pill);
+    }
+    const reveal = () => {
+      const pills = [...root.querySelectorAll('.ps-callout')];
+      if (!pills.length || !pills[0].hidden) return;
+      pills.forEach((p) => { p.hidden = false; });
+      if (M && M.enabled && gsap) gsap.from(pills, { z: -60, rotateX: -35, opacity: 0, y: 8, duration: 0.6, stagger: 0.12, ease: 'back.out(1.7)', clearProps: 'transform,opacity' });
+    };
+    const host = root.parentElement;
+    if (host) {
+      const check = () => { const fb = host.querySelector('.pub-fb'); if (fb && !fb.hidden) reveal(); };
+      new MutationObserver(check).observe(host, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    }
+    if (!M || !M.enabled || !gsap) return;
+    try {
+      root.classList.add('ps-3d');
+      if (ST) {
+        gsap.fromTo(root, { rotateX: 9, rotateY: -4, scale: 0.97 }, { rotateX: 0, rotateY: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: root, start: 'top 95%', end: 'top 35%', scrub: 0.6 } });
+        for (const row of rows) {
+          ST.create({ trigger: row, start: 'top 70%', end: 'bottom 40%', toggleClass: 'ps-focus' });
+        }
+      }
+    } catch { /* 捲動敘事失敗不影響劇情 */ }
+  }
+  window.PubStage = { build, mountScrollStage, SETTINGS, AVATARS: Object.keys(AV) };
 })();

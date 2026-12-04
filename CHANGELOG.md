@@ -29,6 +29,15 @@
 - 計分口徑沒變：重練仍不計入平均分與能力成長（學員已看過上次回饋）；訂正前後的公平比較仍在「成效估算」（不含速度、耐心加分）。
 - 測試：learners 新增訂正摘要／總覽／CSV 檢查；ui-roles 新增訂正欄與訂正區塊檢查，並補上導覽列的「能力成長」；effect 的 CSV 檢查跟著新類型名稱更新。
 
+
+## 2026-12-04｜前端動態升級：GSAP + Lenis + WebGL 單一時鐘
+
+- CSP 放寬 `script-src`／`connect-src` 給 `cdn.jsdelivr.net`、`cdnjs.cloudflare.com`（不含 `unsafe-inline`／`unsafe-eval`）；`index.html` 由 CDN 載入固定版本 GSAP 3.13.0（含 ScrollTrigger、Flip）與 Lenis 1.3.4。
+- 新增 `public/motion-core.js`：GSAP ticker 統一驅動 Lenis（`autoRaf: false`）與 WebGL；`window.ShieldMotion` 狀態與 `shield:route／tension／risk／speech／shockwave` 事件；巢狀捲動自動加 `data-lenis-prevent`；解碼標題（≤0.35 秒）、卡片進場、導覽列 Flip 底線、磁吸按鈕、學習閉環 2.5D 光流、附件鑑識掃描、輸入框聲波指示器。
+- 新增 `public/webgl-shield.js`：原生 WebGL「戰情拓撲防護網」背景（緊張度／風險／語音能量／捲動速度／攔截波紋），顏色混入底色維持對比；拿不到 WebGL 時改用 CSS 漸層。
+- `Scene.enhance`（櫃台分層視差、表情切換送出緊張度）、`PubStage.mountScrollStage`（捲動 3D 舞台、作答後才浮現話術警示）、`shieldCharts.animate`（進入畫面才展開）、`shieldSpeech` 朗讀與語音輸入送出能量；原有公開 API 不變。
+- 防洩漏：演練中只用客戶表情／耐心；`buildFeedback` 新增 `category`，結案揭曉後才送出真實風險。
+- 降級：CDN 載不到、`prefers-reduced-motion`、`navigator.webdriver`（自動化測試）或 `?motion=off` 時，全部退回原生捲動與無動畫。
 ## 2026-12-04｜評分：「不建議」不再送 12 分
 - 原因：處置評為「不建議」（0 星）時，基本分仍給 12 分，所以亂回答、亂判斷也拿得到分，也和「沒有提問＝0 分」、0 星不一致。
 - 改成「不建議」基本分 0（`lib/engine.js` 的 `LEVEL_META.unfit.base`）；仍可能有理由分（最多 8）與問話徽章（每枚 4），所以真的有問到東西會有一點分，但亂按不會有。速度分、耐心分原本就只給「可接受以上」，不變。

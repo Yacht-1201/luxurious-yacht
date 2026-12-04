@@ -1,5 +1,15 @@
 # ShieldLab 實測報告
 
+## 2026-12-04｜前端動態升級
+
+| 項目 | 結果 |
+|---|---|
+| `npm test` | 全數通過 |
+| `python3 test/ui-random.py` | 38 項通過（自動化測試下動態自動關閉） |
+| `python3 test/ui-roles.py` | 68 項通過（導覽列預期加入「能力成長」） |
+| `python3 test/ui-check.py`、`test/ui-learning.py` | 失敗；未套用本次修改的版本同樣失敗（測試仍假設 A/B 案例與舊登入流程） |
+| 動態開啟實測（本機提供 CDN 檔、軟體 WebGL、關閉 webdriver 旗標） | GSAP、Lenis、WebGL 皆啟用；民眾首頁、捲動、演練頁連續提問，無 pageerror、無 CSP 違規 |
+
 日期 2026-12-02（臺灣時間）
 基準提交 `4959baa`，開發分支 `shieldlab/hackathon`
 環境 Node.js v24.22.3、npm v11.19.1、Python Playwright、無頭 Chromium。服務使用測試專用儲存路徑。
