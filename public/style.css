@@ -758,3 +758,21 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .feed-grid .feed-item { height: 100%; }
 .help-grid .help-group { height: 100%; }
 .pub-home .pub-card { display: flex; flex-direction: column; height: 100%; }
+
+/* ───── 你的決定帶來的結局（揭曉後第一張卡，逐段浮現） ───── */
+.aftermath { border-left: 6px solid var(--navy-3); }
+.aftermath.tone-bad { border-left-color: var(--bad); background: linear-gradient(180deg, var(--bad-soft), #fff 55%); }
+.aftermath.tone-good { border-left-color: var(--good); background: linear-gradient(180deg, var(--good-soft), #fff 55%); }
+.aftermath.tone-warn { border-left-color: var(--warn); background: linear-gradient(180deg, var(--warn-soft), #fff 55%); }
+.aftermath-cap { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.aftermath h2 { margin: 4px 0 14px; }
+.aftermath-steps { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px dashed var(--line); }
+.aftermath-steps li { position: relative; margin: 0 0 14px; display: grid; gap: 2px; }
+.aftermath-steps li::before { content: ""; position: absolute; left: -25px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--navy-3); }
+.tone-bad .aftermath-steps li::before { background: var(--bad); }
+.tone-good .aftermath-steps li::before { background: var(--good); }
+.tone-warn .aftermath-steps li::before { background: var(--warn); }
+.aftermath-steps .when { font-size: 13px; font-weight: 700; color: var(--muted); }
+.aftermath-end { margin: 6px 0 0; font-size: 18px; font-weight: 700; line-height: 1.6; }
+.reveal-in .aftermath-steps li, .reveal-in .aftermath-end { opacity: 0; animation: rise .6s ease forwards; animation-delay: calc(.5s + var(--d) * .9s); }
+@media (prefers-reduced-motion: reduce) { .reveal-in .aftermath-steps li, .reveal-in .aftermath-end { opacity: 1; animation: none; } }
