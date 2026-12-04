@@ -64,6 +64,7 @@
     },
     {
       "id": "C07_PURPOSE",
+      "said": {"full": ["押金", "房租"]},
       "keyClue": false,
       "title": "客戶說明的匯款用途",
       "pendingTitle": "匯款用途為何",

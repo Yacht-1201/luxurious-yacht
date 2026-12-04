@@ -149,7 +149,7 @@ const resistSet = (profile) => new Set(random.pool.lines.resist[profile]);
     assert.ok(!/C04|匯款給女朋友|hooked|深信不疑|測試人物|"stance"|"who"|"profile"/.test(text), text.slice(0, 200));
   });
   await test('隨機模式的提示用「每案通用」方向，不會因為案情不同而多出或少掉項目', async () => {
-    const GENERIC = ['有沒有人在指示或催促這筆匯款', '這筆匯款是誰提出、誰決定的', '收款人是誰、跟客戶是什麼關係', '這筆錢的用途', '有沒有可以核對的資料', '為什麼一定要現在匯'];
+    const GENERIC = ['有沒有人在指示或催促這筆匯款', '這筆匯款是誰提出、誰決定的', '收款人是誰、跟客戶是什麼關係', '這筆錢的用途與細節：匯過去之後會怎麼樣', '有沒有可以核對的資料', '為什麼一定要現在匯'];
     const a = engine.publicSession(mk('C01', 'senior', 'hooked')).hints.map((h) => h.topic);
     const b = engine.publicSession(mk('C07', 'youth', 'open')).hints.map((h) => h.topic);
     assert.deepEqual(a, GENERIC); assert.deepEqual(b, GENERIC);
