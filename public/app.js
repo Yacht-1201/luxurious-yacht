@@ -907,7 +907,7 @@
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Public Experience'),
         h('h1', null, '民眾防詐體驗'),
-        h('p', null, '不用登入。親身體會詐騙是怎麼一步一步靠近的，也看看銀行櫃員是怎麼在櫃檯幫你擋下來。所有人物與情境都是虛構的。')),
+        h('p', null, '不用登入——親身體會詐騙是怎麼一步一步靠近的，也看看銀行櫃員是怎麼在櫃檯幫你擋下來。所有人物與情境都是虛構的。')),
       h('div', { class: 'mode-grid' },
         h('section', { class: 'card pub-card', id: 'pub-story-card' },
           h('div', { class: 'tag' }, '體驗一'), h('h2', null, '🎭 如果是你，會怎麼做？'),
