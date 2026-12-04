@@ -494,7 +494,7 @@
           h('span', null, `你有一個${s.status === 'finished' ? '已結案' : '進行中'}的演練（${s.caseLabel}${s.branchOf ? '・重練分支' : ''}）。`),
           h('span', null,
             h('button', { class: 'btn small', type: 'button', onclick: () => go(`#/s/${s.id}`) }, s.status === 'finished' ? '查看結果' : '繼續演練'), ' ',
-            h('button', { class: 'btn small ghost dark', type: 'button', onclick: restart }, '清除並重新開始')));
+            h('button', { class: 'btn small ghost dark', type: 'button', onclick: restart }, '重新開始')));
       } catch { localStorage.removeItem(LS_KEY); }
     }
     if (seq !== routeSeq) return;
@@ -977,16 +977,20 @@
   const views = window.shieldLabViews({ h, api, go, startCase, getLearner });
   const teamViews = window.shieldTeamViews({ h, api, go, getSup, supLogout, supervisorLogin });
 
+  // 重新開始／選擇下一個情境：只是回到選案頁，不會刪除任何已結案的成績與重練紀錄。
+  // 只有「還沒結案」的對話會被放棄（結案前本來就沒有成績）。
   async function restart() {
-    const id = localStorage.getItem(LS_KEY);
-    const hasSession = Boolean(id);
-    if (hasSession && !confirm('重新開始會清除目前的對話、已取得的資訊、處置，以及所有重練分支。確定嗎？')) return;
+    const id = (location.hash.match(/^#\/s\/([^/?]+)/) || [])[1] || localStorage.getItem(LS_KEY);
     if (id) {
-      try { await api(`/sessions/${id}`, { method: 'DELETE' }); }
-      catch (error) { if (!error.message.includes('找不到')) { toast(error.message); return; } }
+      let s = null;
+      try { s = await api(`/sessions/${id}`); } catch { /* 找不到就當作已經沒有 */ }
+      if (s && s.status !== 'finished') {
+        if (!confirm('這一場還沒結案，重新開始會放棄目前的對話（已結案的成績不受影響）。確定嗎？')) return;
+        try { await api(`/sessions/${s.id}`, { method: 'DELETE' }); }
+        catch (error) { if (!/找不到|已結案/.test(error.message)) { toast(error.message); return; } }
+      }
     }
     localStorage.removeItem(LS_KEY);
-    for (const k of Object.keys(sessionStorage)) if (k.startsWith('revealed.')) sessionStorage.removeItem(k); // 只清揭曉紀錄，不要把登入身分一起清掉
     const home = role() === 'public' ? '#/public' : '#/';
     if (location.hash === home || (home === '#/' && location.hash === '')) route(); else location.hash = home;
   }
@@ -1808,7 +1812,7 @@
         transcript),
       h('div', { class: 'share-row' },
         h('button', { class: 'btn accent', type: 'button', id: 'card-btn', onclick: () => downloadCard(fb) }, '⬇ 下載成績卡（PNG）'),
-        h('button', { class: 'btn ghost dark', type: 'button', onclick: restart }, '重新開始，選另一個案例')),
+        h('button', { class: 'btn ghost dark', type: 'button', onclick: restart }, '選擇下一個情境')),
     ].filter(Boolean);
     zoneKids.forEach((k, i) => k.style.setProperty('--i', String(i)));
     const zone = h('div', { class: 'reveal-zone', hidden: true }, zoneKids);
