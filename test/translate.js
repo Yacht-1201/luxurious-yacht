@@ -115,7 +115,7 @@ async function startServer(port, extraEnv) {
       assert.match(t.foreign.text, /^If I remember right,/);
       assert.ok(!/[一-鿿]/.test(t.foreign.text));
       const t2 = await ask(s.id, 'What?');
-      assert.match(t2.foreign.text, /one thing at a time/);
+      assert.ok(t2.foreign && /[A-Za-z]/.test(t2.foreign.text) && !/[一-鿿]/.test(t2.foreign.text), `模糊提問的回覆也要有完整英文：${t2.foreign && t2.foreign.text}`); // 回覆會依風格與耐心換句，不固定是哪一句
     });
     await test('評分與報告只看國語原句：同樣的問法，英文與國語拿到相同的線索與評等', async () => {
       const zh = await begin('C01'); const en = await begin('C01', { lang: 'en' });
@@ -150,6 +150,27 @@ async function startServer(port, extraEnv) {
       const { personas } = require('../lib/curriculum');
       const { viaDictionary: v } = require('../lib/translate');
       for (const p of Object.values(personas)) for (const seg of [p.opening, p.repeat, p.clarify].filter(Boolean)) for (const lang of ['en', 'tw']) assert.ok(v(seg, lang, null), `客戶風格缺 ${lang} 譯文：${seg}`);
+      const lines = require('../data/reply-lines.json');
+      for (const m of ['fallback', 'clarify']) for (const st of ['high', 'low']) for (const list of Object.values(lines[m][st])) for (const seg of list) for (const lang of ['en', 'tw']) assert.ok(v(seg, lang, null), `答不上來台詞缺 ${lang} 譯文：${seg}`);
+    });
+    await test('答不上來的台詞：同一場不重複、依客戶風格與耐心換句、不含案情', async () => {
+      const mock = require('../lib/mock');
+      const { getCase } = require('../lib/cases');
+      const { personas } = require('../lib/curriculum');
+      const lines = require('../data/reply-lines.json');
+      const c = getCase('C02');
+      const plan = { newClues: [], repeated: [], probes: [] };
+      for (const mode of ['fallback', 'clarify']) {
+        for (const [key, p] of Object.entries(personas)) {
+          const turns = [];
+          for (let i = 0; i < 3; i++) turns.push({ reply: mock.reply({ caseDef: c, plan, mode, turnIndex: i, persona: p, situation: { patience: 90 }, turns }) });
+          assert.equal(new Set(turns.map((t) => t.reply)).size, 3, `${mode}/${key} 連三輪不該重複：${turns.map((t) => t.reply).join('｜')}`);
+          const low = mock.reply({ caseDef: c, plan, mode, turnIndex: 0, persona: p, situation: { patience: 20 }, turns: [] });
+          assert.ok(lines[mode].low[key].includes(low), `${mode}/${key} 耐心低時要用 low 段台詞：${low}`);
+        }
+      }
+      const facts = /十二萬|老師|群組|投資|帳戶是|\d/;
+      for (const m of ['fallback', 'clarify']) for (const st of ['high', 'low']) for (const list of Object.values(lines[m][st])) for (const seg of list) assert.ok(!facts.test(seg), `共用台詞不得含案情：${seg}`);
     });
 
     console.log('\n示範資料');
