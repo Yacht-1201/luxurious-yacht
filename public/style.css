@@ -925,3 +925,13 @@ html.motion-on .pstage .ps-row.ps-focus .ps-bubble { transform: scale(1.025); bo
 .hud-eq i { width: 4px; height: 22px; border-radius: 2px; background: linear-gradient(180deg, #f5a524, #12877f); transform-origin: 50% 100%; transform: scaleY(.15); }
 html.motion-off .hud-eq { display: none; }
 @media (prefers-reduced-motion: reduce) { #shield-webgl-bg { display: none; } .lineage-pulse, .xray-beam { display: none; } }
+.auth-wrap { display: grid; }
+.auth-modes { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.auth-mode { flex: 1; background: #f3f7f8; border: 0; padding: 9px 12px; font: inherit; font-weight: 650; color: #3d566a; cursor: pointer; }
+.auth-mode + .auth-mode { border-left: 1px solid var(--line); }
+.auth-mode.on { background: #136b63; color: #fff; }
+.auth-pick { display: grid; gap: 4px; }
+.auth-pick select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.learner-form .login-form { margin-top: 4px; }
+.login-form label { white-space: nowrap; }
+.login-form input, .login-form select { min-width: 0; }

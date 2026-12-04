@@ -452,6 +452,58 @@
     }).catch(() => {});
     return sel;
   }
+  // 學員登入／註冊：兩種模式。「已有帳號」只要輸入姓名；「第一次使用，註冊」要姓名＋組別。
+  // 同名不能重複註冊（伺服器擋），所以同一個名字不會出現不同組別。
+  function learnerAuthForm({ prefix, label, onDone, cancel }) {
+    let mode = 'login';
+    const wrap = h('div', { class: 'auth-wrap' });
+    async function render() {
+      const reg = mode === 'register';
+      const name = h('input', { id: `${prefix}-name`, maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名', autocomplete: 'off' });
+      const group = reg ? groupSelect(`${prefix}-group`) : null;
+      const err = h('p', { class: 'sup-err', role: 'alert' });
+      const pickBox = h('div', { class: 'auth-pick', hidden: true });
+      const modes = h('div', { class: 'auth-modes', role: 'tablist', 'aria-label': '有沒有註冊過' },
+        ...[['login', '已有帳號'], ['register', '第一次使用，註冊']].map(([k, t]) => h('button', {
+          type: 'button', role: 'tab', id: `${prefix}-mode-${k}`, class: `auth-mode${mode === k ? ' on' : ''}`, 'aria-selected': mode === k ? 'true' : 'false',
+          onclick: () => { mode = k; render(); } }, t)));
+      const hint = h('p', { class: 'muted small', style: 'margin:0' }, reg
+        ? '第一次使用請輸入姓名並選組別（組別請根據你的主管選擇）。註冊後，下次只要輸入姓名就能登入；同一個姓名只能註冊一次。'
+        : '已經註冊過的話，只要輸入你的姓名就能登入，成績會接著記在你的名下。');
+      const submit = h('button', { class: 'btn', type: 'submit', id: `${prefix}-submit` }, reg ? '註冊並開始' : label);
+      const form = h('form', { class: 'login-form', 'aria-label': reg ? '學員註冊' : '學員登入' }, modes, hint,
+        h('label', null, '姓名 ', name), reg ? h('label', null, '組別 ', group) : null, pickBox, err,
+        h('div', { class: 'sup-actions' }, submit, cancel || null));
+      async function send(extraGroup) {
+        const body = reg ? { action: 'register', name: name.value, group: group.value } : { action: 'login', name: name.value, group: extraGroup };
+        const me = await api('/learners', { method: 'POST', body });
+        if (me.choose) {
+          // 舊資料裡有同名不同組的人：請他再選自己的組別
+          const sel = h('select', { id: `${prefix}-pick`, 'aria-label': '你的組別' }, h('option', { value: '', disabled: true, selected: true }, '選擇你的組別'),
+            ...me.choose.map((g) => h('option', { value: g }, g === '其他' ? '其他（未分班）' : `${g} 組`)));
+          pickBox.hidden = false;
+          pickBox.replaceChildren(h('p', { class: 'muted small', style: 'margin:0 0 4px' }, '有不只一位同名的學員，請選你的組別，再按一次登入。'), sel);
+          sel.addEventListener('change', () => { submit.click(); });
+          return null;
+        }
+        return me;
+      }
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); err.textContent = '';
+        if (reg && !group.value) { err.textContent = '請選擇組別。'; return; }
+        submit.disabled = true;
+        try {
+          const picked = pickBox.hidden ? undefined : (pickBox.querySelector('select') || {}).value || undefined;
+          const me = await send(picked);
+          if (me) { onDone(me); return; }
+        } catch (ex) { err.textContent = ex.message; }
+        submit.disabled = false;
+      });
+      wrap.replaceChildren(form);
+    }
+    render();
+    return wrap;
+  }
   function learnerCard() {
     const l = getLearner();
     if (l) {
@@ -460,26 +512,14 @@
         h('span', null, h('a', { class: 'btn small ghost dark', href: '#/me' }, '我的成績'), ' ',
           h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { localStorage.removeItem('drill.learner'); localStorage.removeItem(LS_KEY); route(); } }, '切換學員')));
     }
-    const name = h('input', { id: 'learner-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-    const group = groupSelect('learner-group');
-    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' }, '組別選你所屬主管的班（A–D），就會自動分班；不在這些班就選「其他」，之後主管能認領你。');
-    const form = h('form', { class: 'learner-form' },
+    return h('div', { class: 'learner-form' },
       h('strong', null, '先告訴我你是誰'),
       h('p', { class: 'muted small', style: 'margin:2px 0 8px' }, '成績會記在你的名下，主管可以看到每位學員的練習成果。資料只存在這台電腦，沒有密碼。'),
-      classHint,
-      h('div', { class: 'learner-row' }, name, group, h('button', { class: 'btn', type: 'submit' }, '開始練習')));
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = form.querySelector('button');
-      btn.disabled = true;
-      try {
-        const me = await api('/learners', { method: 'POST', body: { name: name.value, group: group.value } });
+      learnerAuthForm({ prefix: 'learner', label: '登入並開始練習', onDone: (me) => {
         localStorage.setItem('drill.learner', JSON.stringify(me));
         localStorage.removeItem(LS_KEY);
         route();
-      } catch (err) { toast(err.message); btn.disabled = false; }
-    });
-    return form;
+      } }));
   }
 
   async function renderSelect(seq) {
@@ -764,26 +804,13 @@
     const close = () => overlay.remove();
     const done = (to) => { close(); refreshChrome(); go(to); if (location.hash === to) route(); };
     async function learnerPane() {
-      const name = h('input', { id: 'login-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-      const group = groupSelect('login-group');
-      const err = h('p', { class: 'sup-err', role: 'alert' });
-      const hint = h('p', { class: 'muted small', style: 'margin:0' }, '每次練習會記錄成果，試著成為反詐率最高的組別，為民眾的生活把關。組別請根據你的主管選擇。');
-      const form = h('form', { class: 'login-form', 'aria-label': '學員登入' }, hint,
-        h('label', null, '姓名 ', name), h('label', null, '組別 ', group), err,
-        h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以學員身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
-        try {
-          const me = await api('/learners', { method: 'POST', body: { name: name.value, group: group.value } });
-          localStorage.setItem('drill.learner', JSON.stringify(me));
-          localStorage.removeItem(LS_KEY);
-          supLogout();
-          sessionStorage.setItem('sl.role', 'learner');
-          done('#/');
-        } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
-      });
-      return form;
+      return learnerAuthForm({ prefix: 'login', label: '以學員身分登入', cancel: h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消'), onDone: (me) => {
+        localStorage.setItem('drill.learner', JSON.stringify(me));
+        localStorage.removeItem(LS_KEY);
+        supLogout();
+        sessionStorage.setItem('sl.role', 'learner');
+        done('#/');
+      } });
     }
     async function supervisorPane() {
       let info;

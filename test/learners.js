@@ -128,6 +128,30 @@ async function boot(port, extra = {}) {
     const lcsv = await (await fetch(`http://localhost:3433/api/export/learners`)).text();
     assert.ok(lcsv.includes('訂正平均進步') && lcsv.includes('最近一次訂正後分數'), '學員 CSV 有訂正欄位');
   });
+  await test('註冊／登入分開：同名不能重複註冊、已註冊只輸入姓名即可、沒註冊過不會自動建立', async () => {
+    const reg = (name, group) => call('POST', '/learners', { action: 'register', name, group });
+    const login = (name, group) => call('POST', '/learners', { action: 'login', name, group });
+    assert.equal((await login('林新生')).s, 404, '沒註冊過不能用已有帳號登入');
+    assert.equal((await reg('林新生', '')).s, 400, '註冊要選組別');
+    const a = await reg('林新生', 'A');
+    assert.equal(a.s, 200); assert.equal(a.j.group, 'A');
+    const dup = await reg(' 林　新生 ', '其他');
+    assert.equal(dup.s, 409, '同名（忽略空白、全形空白）不能再用別的組別註冊'); assert.ok(dup.j.error.includes('已有帳號'));
+    const again = await login('林新生');
+    assert.equal(again.s, 200); assert.equal(again.j.id, a.j.id); assert.equal(again.j.group, 'A', '只輸入姓名，組別沿用註冊時的');
+    assert.equal((await login('ＬＩＮ新生')).s, 404);
+    assert.equal((await login('林 新生')).j.id, a.j.id, '忽略空白');
+    assert.equal(new Set((await call('GET', '/team?scope=all&demo=exclude')).j.learners.filter((l) => l.name === '林新生').map((l) => l.id)).size, 1, '只有一位林新生');
+  });
+  await test('舊資料有同名不同組：只輸入姓名時要選組別', async () => {
+    const x = (await call('POST', '/learners', { name: '同名舊', group: 'A' })).j;
+    const y = (await call('POST', '/learners', { name: '同名舊', group: '其他' })).j;
+    assert.notEqual(x.id, y.id, '舊的（沒帶 action）行為仍會建出兩位');
+    const ask = await call('POST', '/learners', { action: 'login', name: '同名舊' });
+    assert.equal(ask.s, 200); assert.deepEqual([...ask.j.choose].sort(), ['A', '其他']);
+    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: '其他' })).j.id, y.id);
+    assert.equal((await call('POST', '/learners', { action: 'login', name: '同名舊', group: 'A' })).j.id, x.id);
+  });
   child.kill();
 
   console.log('主管 PIN');
