@@ -605,6 +605,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .random-card p { margin: 8px 0 12px; color: #d3e3ee; font-size: 14px; max-width: 52em; }
 .random-card .go { color: #f5a524; font-weight: 700; }
 .drill-opts .reroll { grid-column: 1 / -1; justify-self: end; }
+.drill-opts .opts-note { grid-column: 1 / -1; margin: 0; }
 
 /* 顧客心得 */
 .customer-review h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }

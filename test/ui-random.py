@@ -126,9 +126,14 @@ try:
         ask(page, "收款人是誰？", 2)
         page.click("#opt-reroll"); expect(page.locator(".msg.customer")).to_have_count(1)
         check("再抽一位：對話重新開始、仍是隨機客戶", page.locator("#opt-case").input_value() == "RANDOM")
-        page.locator("#opt-case").select_option("C01"); page.wait_for_selector(".chat-head")
-        expect(page.locator("#opt-reroll")).to_have_count(0)
-        check("改選一般題型後：沒有再抽按鈕，頂欄顯示案例資訊", "C01" in page.inner_text(".chat-head") or "v1" in page.inner_text(".chat-head"))
+        check("隨機客戶：題型與客戶狀態是鎖住的（一進來就抽好、不能改），客戶狀態是抽到的那個、不是「隨機」",
+              page.locator("#opt-case").is_disabled() and page.locator("#opt-persona").is_disabled() and page.locator("#opt-persona").input_value() in ("calm", "hurried", "nervous")
+              and page.locator("#opt-persona option").count() == 3)
+        check("隨機客戶：只有客戶語言可以換，並說明為什麼不能改", page.locator("#opt-lang").is_enabled() and "不能更改" in page.inner_text("#opts-locked-note"))
+        page.goto(URL + "#/"); page.wait_for_selector("#case-start"); page.click("#case-start"); page.wait_for_selector(".drill-opts")
+        check("固定題型：沒有再抽按鈕，三個下拉都能改，頂欄顯示案例資訊",
+              page.locator("#opt-reroll").count() == 0 and page.locator("#opt-case").is_enabled() and page.locator("#opt-persona").is_enabled() and page.locator("#opt-lang").is_enabled()
+              and ("C01" in page.inner_text(".chat-head") or "v1" in page.inner_text(".chat-head")))
         check("沒有主控台錯誤", not errors)
         if errors: print(errors)
         b.close()

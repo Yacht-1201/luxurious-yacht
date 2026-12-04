@@ -1097,13 +1097,15 @@
   const loadCases = () => { casesCache = casesCache || Promise.all([api('/cases'), api('/threat-intel').catch(() => null)]); casesCache.catch(() => { casesCache = null; }); return casesCache; };
   function drillOptions(s) {
     if (s.status !== 'active' || s.branchOf || s.taskId || s.public) return null;
-    const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型' }, h('option', { value: s.caseId }, s.random && s.caseId === 'RANDOM' ? RANDOM_LABEL : s.caseLabel));
-    const personaSel = h('select', { id: 'opt-persona', 'aria-label': '客戶狀態' },
-      PERSONAS.map(([v, l]) => h('option', { value: v, selected: v === s.personaKey ? true : null }, l)));
+    const caseSel = h('select', { id: 'opt-case', 'aria-label': '題型', disabled: s.random ? true : null }, h('option', { value: s.caseId }, s.random && s.caseId === 'RANDOM' ? RANDOM_LABEL : s.caseLabel));
+    // 隨機客戶：題型與客戶狀態（趕時間／緊張／平緩）一進來就抽好、不能改；只有客戶語言可以換（想換一位就按「再抽一位」）
+    const locked = Boolean(s.random);
+    const personaSel = h('select', { id: 'opt-persona', 'aria-label': '客戶狀態', disabled: locked ? true : null },
+      PERSONAS.filter(([v]) => !locked || v !== 'random').map(([v, l]) => h('option', { value: v, selected: v === s.personaKey ? true : null }, l)));
     const langEntries = [...Object.entries(LANGS), ...(LANGS[s.lang] ? [] : [[s.lang, `${LANG_LABEL[s.lang] || s.lang}（這一場）`]])];
     const langSel = h('select', { id: 'opt-lang', 'aria-label': '客戶語言' },
       langEntries.map(([v, l]) => h('option', { value: v, selected: v === s.lang ? true : null }, l)));
-    const all = [caseSel, personaSel, langSel];
+    const all = locked ? [langSel] : [caseSel, personaSel, langSel]; // 鎖住的下拉不參與啟用／停用
     let caseList = [];
     let busy = false;
     const revert = () => { caseSel.value = s.caseId; personaSel.value = s.personaKey; langSel.value = s.lang; syncLang(); };
@@ -1120,7 +1122,8 @@
             : (o.value === s.lang && !LANGS[s.lang] ? `${base}（這一場）` : base);
       }
     }
-    loadCases().then(([cases, intel]) => {
+    if (locked) syncLang(); // 隨機客戶不需要題型清單
+    else loadCases().then(([cases, intel]) => {
       caseList = cases;
       const byId = new Map(cases.map((c) => [c.id, c]));
       const opt = (c) => h('option', { value: c.id, selected: c.id === s.caseId ? true : null }, c.label);
@@ -1141,11 +1144,11 @@
     }).catch(() => { /* 取不到題型清單時，下拉只顯示目前這一題 */ });
     async function apply() {
       if (busy) return;
-      const next = { caseId: caseSel.value, persona: personaSel.value, lang: langSel.value };
+      const next = locked ? { caseId: 'RANDOM', persona: 'random', lang: langSel.value } : { caseId: caseSel.value, persona: personaSel.value, lang: langSel.value };
       const c = caseList.find((x) => x.id === next.caseId);
       if (c && !(c.langs || ['zh']).includes(next.lang)) { next.lang = 'zh'; toast(`「${c.label}」目前沒有${LANG_LABEL[langSel.value]}版本，改用國語。`); }
-      if (next.caseId === s.caseId && next.persona === s.personaKey && next.lang === s.lang) { syncLang(); return; }
-      if (s.turns.length > 0 && !confirm('更換設定會用新設定重新開始這一場，目前的對話會被清除。確定嗎？')) { revert(); return; }
+      if (next.lang === s.lang && (locked || (next.caseId === s.caseId && next.persona === s.personaKey))) { syncLang(); return; }
+      if (s.turns.length > 0 && !confirm(locked ? '換客戶語言會重抽一位客戶、重新開始這一場，目前的對話會被清除。確定嗎？' : '更換設定會用新設定重新開始這一場，目前的對話會被清除。確定嗎？')) { revert(); return; }
       busy = true; all.forEach((x) => { x.disabled = true; });
       try {
         localStorage.setItem('drill.lang', next.lang);
@@ -1170,7 +1173,8 @@
     });
     const el = h('div', { class: 'drill-opts', role: 'group', 'aria-label': '演練設定' },
       h('label', null, '題型', caseSel), h('label', null, '客戶狀態', personaSel), h('label', null, '客戶語言', langSel),
-      s.random ? reroll : null);
+      s.random ? reroll : null,
+      locked ? h('p', { class: 'opts-note muted small', id: 'opts-locked-note' }, '隨機客戶的題型與客戶狀態在你進來時就抽好了，不能更改；想換一位客戶，按「再抽一位」。') : null);
     el.setBusy = (b) => { all.concat(reroll).forEach((x) => { x.disabled = b || busy; }); };
     return el;
   }
