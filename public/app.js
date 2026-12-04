@@ -522,7 +522,7 @@
       learnerCard(),
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Simulation Lab'),
-        h('h1', null, '讓每一次防詐事件，成為整家銀行的下一堂課。'),
+        h('h1', null, '以真實事件模擬，讓華南銀行成為銀行反詐重鎮。'),
         h('p', null, 'ShieldLab 是受控式 AI 防詐組織學習平台。從案例演練的逐字證據找出能力缺口，再由主管覆核新教材並安排再練。')),
       h('section', { class: 'section how-to-play', id: 'how-to-play' },
         h('h2', null, '怎麼玩'),
