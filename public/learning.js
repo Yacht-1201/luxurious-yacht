@@ -261,9 +261,11 @@ window.shieldLabViews = function ({ h, api, go, startCase, getLearner }) {
         detail(d.rationale), d.evidence.length ? d.evidence.map((evidence) => h('blockquote', null,
           h('span', null, evidence.message_id === 'decision' ? '處置理由' : `第 ${evidence.message_id.slice(1)} 輪`), evidence.quote))
           : detail('未取得可核對的逐字證據。'),
+        d.level <= 1 && d.tip && h('p', { class: 'coach-tip' }, '怎麼說會得分 · ', d.tip),
         h('p', null, '改進建議 · ', d.improvement));
       content.append(h('div', { class: 'coach-head' }, h('strong', null, `${shown.score} / 100`),
         detail(`${modelLabel[report.mode]} · 規準 v${report.rubricVersion} · 案例 v${report.caseVersion} · ${report.review ? '已人工覆核' : report.reviewRequired ? '待人工覆核' : '可人工覆核'}`)),
+        detail('五維看的是你「怎麼說」（說明、提問、查證、處置理由的用字與內容），和上方的綜合分數（看處置選得對不對、問出幾項關鍵資訊）算法不同，兩者可能有落差。'),
         h('details', { class: 'fold' }, h('summary', null, '展開五維逐字證據與改進建議'), h('div', { 'aria-label': '目前評量分級' }, shown.dimensions.map(result))));
       if (report.review) content.append(detail(`覆核理由 · ${report.review.note}`),
         h('details', { class: 'coach-review' }, h('summary', null, `查看原始評量 · ${report.score} 分`),

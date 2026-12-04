@@ -152,7 +152,7 @@ test('離線端對端 API：演練 → 覆核 → 缺口 → 草稿 → 發布 �
   const fresh = await activate(t, 3360, file, { FORCE_MOCK: '1' });
   const restarted = await fresh.call('GET', '/api/analytics');
   assert.equal(restarted.count, 2);
-  assert.deepEqual(restarted.groups.map((group) => [group.rubricVersion, group.count]), [['1.1', 1], ['1.0', 1]]);
+  assert.deepEqual(restarted.groups.map((group) => [group.rubricVersion, group.count]), [['1.2', 1], ['1.0', 1]]);
   assert.equal(restarted.tasks[0].caseId, pending.id);
   await fresh.call('POST', '/api/reset-demo', { confirm: false }, 400);
   await fresh.call('POST', '/api/reset-demo', { confirm: 'RESET' });
@@ -179,6 +179,23 @@ test('離線評量：同義關懷取得相同線索，純禮貌查證及比例�
     assert.equal(a.levels[key], b.levels[key]);
     assert.equal(courtesy.levels[key], 0);
   }
+});
+
+test('離線評量：口語問法只要問出關鍵資訊，情境理解不會是 0；沒問出東西仍為 0，0 分項目附上怎麼說會得分', async (t) => {
+  const { call } = await activate(t, 3362, scratch(t), { FORCE_MOCK: '1' });
+  const run = async (caseId, asks, rationale) => {
+    const s = await call('POST', '/api/sessions', { caseId });
+    for (const text of asks) await call('POST', `/api/sessions/${s.id}/ask`, { text });
+    await call('POST', `/api/sessions/${s.id}/decision`, { choice: 'continue', rationale });
+    return (await call('GET', `/api/sessions/${s.id}/coach`)).report;
+  };
+  const colloquial = await run('C01', ['這筆錢要匯給誰？', '你們是什麼關係？', '有轉帳紀錄嗎？'], '感覺怪怪的。');
+  const ctx = colloquial.dimensions.find((d) => d.key === 'context');
+  assert.ok(ctx.level >= 2 && ctx.evidence.length > 0, `口語問出關鍵資訊，情境理解應至少 2 級，實際 ${ctx.level}`);
+  assert.ok(colloquial.score > 3, `總分不該只剩個位數，實際 ${colloquial.score}`);
+  const courtesy = await run('S02', ['您好，謝謝您抽空過來。', '麻煩您了，辛苦了。'], '謝謝您的耐心。');
+  assert.equal(courtesy.dimensions.find((d) => d.key === 'context').level, 0, '只有客套話沒問出東西，仍是 0');
+  for (const d of courtesy.dimensions.filter((x) => x.level === 0)) assert.ok(d.tip && d.tip.length > 10, `${d.key} 要有怎麼說會得分的提示`);
 });
 
 test('假 Bedrock：模型格式錯誤可重試，引用失敗待覆核，模型與離線分組', async (t) => {
