@@ -183,6 +183,55 @@ async function boot(port, extra = {}) {
   });
   child.kill();
 
+  console.log('合成（示範）學員標記');
+  await test('漏標 demo 的「（示範）」學員：啟動補標、「只看真實學員」全部排除；管理員可用 ID 補標；真實學員不能用這個開頭', async () => {
+    const fs = require('fs');
+    const file = path.join(os.tmpdir(), `syn-${Date.now()}.json`);
+    // 第一次啟動：建立學員並各玩三次，再把 demo 標記拿掉，模擬「已存在、漏標」的舊資料
+    let s = await boot(3435, { SESSIONS_FILE: file });
+    const ids = {};
+    const caseId = (await s.call('GET', '/cases')).j[0].id;
+    const play = async (learnerId) => { const r = (await s.call('POST', '/sessions', { caseId, learnerId })).j; await s.call('POST', `/sessions/${r.id}/ask`, { text: '現在有沒有人在電話裡指示你操作這筆轉帳？' }); const d = await s.call('POST', `/sessions/${r.id}/decision`, { choice: 'pause', rationale: '資料不足先暫停補查', review: '核對收款人身分、用途與可核對的資料' }); assert.equal(d.s, 200); };
+    for (const n of ['（示範）曲線驗收09', '（示範）曲線驗收10', '沒有前綴的合成', '真實同學']) {
+      ids[n] = (await s.call('POST', '/learners', { name: n, group: '其他' })).j.id;
+      for (let i = 0; i < (n === '（示範）曲線驗收09' ? 3 : 1); i += 1) await play(ids[n]);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    s.child.kill(); await new Promise((r) => setTimeout(r, 300));
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    raw.learners = raw.learners.map(({ demo, ...rest }) => rest); // 全部拿掉標記
+    fs.writeFileSync(file, JSON.stringify(raw));
+    s = await boot(3435, { SESSIONS_FILE: file });
+    try {
+      const rows = async (u) => (await s.call('GET', u)).j.learners;
+      const names = async (u) => (await rows(u)).map((l) => l.name);
+      const row09 = (await rows('/growth?scope=all&demo=include')).find((l) => l.name === '（示範）曲線驗收09');
+      assert.ok(row09 && row09.attempts === 3 && row09.demo === true, '不勾選：看得到 09 的三筆紀錄，且標示為示範');
+      assert.ok((await rows('/effect?scope=all&demo=include')).some((l) => l.name === '（示範）曲線驗收09'), '成效估算不勾選：看得到 09');
+      const real = await names('/growth?scope=all&demo=exclude');
+      assert.deepEqual([...real].sort(), ['沒有前綴的合成', '真實同學'].sort(), '勾選後：學員列排除所有（示範）學員');
+      const g = (await s.call('GET', '/growth?scope=all&demo=exclude')).j;
+      assert.equal(g.counts.all, 2); assert.equal(g.demoCount, 0);
+      assert.equal(g.byAttempt[0].n, 2, '統計（第 1 次）只算 2 位真實學員');
+      assert.ok(!g.byAttempt[1], '09 的第 2、3 次不再計入統計');
+      const e = (await s.call('GET', '/effect?scope=all&demo=exclude')).j;
+      assert.ok(!e.learners.some((l) => /示範/.test(l.name)) && e.demoCount === 0);
+      const csv = async (q) => (await fetch(`http://localhost:3435/api/export/learners?scope=all&demo=${q}`)).text();
+      const csvExc = await csv('exclude');
+      assert.ok(!csvExc.includes('曲線驗收'), 'CSV 勾選後排除');
+      const csvInc = await csv('include');
+      assert.ok(csvInc.includes('曲線驗收09') && csvInc.includes('示範'), 'CSV 不勾選：看得到，且標示「示範」');
+      // 管理員用 ID 補標（沒有前綴的那位）
+      const r = await s.call('POST', '/demo-data', { action: 'mark', ids: [ids['沒有前綴的合成'], 'L-nope'] });
+      assert.equal(r.s, 200); assert.deepEqual(r.j.unknown, ['L-nope']);
+      assert.deepEqual(await names('/growth?scope=all&demo=exclude'), ['真實同學']);
+      // 新建：真實註冊不能用這個開頭；舊式建立會自動帶 demo
+      assert.equal((await s.call('POST', '/learners', { action: 'register', name: '（示範）假冒', group: 'A', pin: '1234' })).s, 400);
+      const n12 = (await s.call('POST', '/learners', { name: '（示範）曲線驗收12', group: 'A' })).j.id; await play(n12);
+      assert.ok(!(await names('/growth?scope=all&demo=exclude')).includes('（示範）曲線驗收12'), '新建的（示範）學員自動標 demo');
+    } finally { s.child.kill(); }
+  });
+
   console.log('主管 PIN');
   const g = await boot(3434, { SUPERVISOR_PIN: 'sesame-9' });
   await test('設定 PIN 後：主管功能需要正確 PIN，學員功能不受影響', async () => {

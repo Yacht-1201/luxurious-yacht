@@ -120,7 +120,16 @@ async function api(req, res, url) {
   }
   if (parts[0] === 'demo-data' && parts.length === 1) {
     if (method === 'POST') {
-      const { action } = await readBody(req);
+      const body = await readBody(req);
+      const { action } = body;
+      if (action === 'mark') {
+        // 用學員 ID 清單補上合成資料標記（管理員）；也會一併處理姓名以「（示範）」開頭但漏標的學員
+        if (!req.supervisor || !req.supervisor.admin) throw new engine.HttpError(403, '只有管理員能補標合成資料。');
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+        const known = new Set(store.learners().map((l) => l.id));
+        const marked = team.markSynthetic(ids.filter((id) => known.has(id))) + team.markSyntheticByName();
+        return send(res, 200, { marked, unknown: ids.filter((id) => !known.has(id)), demoLearners: team.demoLearnerCount() });
+      }
       if (action === 'seed') return send(res, 200, await demo.seed());
       if (action === 'clear') return send(res, 200, demo.clear());
       throw new engine.HttpError(400, '未知的操作。');
@@ -316,6 +325,8 @@ if (require.main === module) {
   (async () => {
     // 有設定 Supabase 時，先把雲端存檔讀回來再開放連線
     const loaded = await store.init();
+    const fixed = team.markSyntheticByName();
+    if (fixed) console.log(`已把 ${fixed} 位姓名以「（示範）」開頭、漏標的學員補上合成資料標記（demo）。`);
     server.listen(PORT, HOST, () => {
       const st = llm.status();
       console.log(`銀行臨櫃防詐演練已啟動：${PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}` : `http://localhost:${PORT}`}`);
