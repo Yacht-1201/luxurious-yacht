@@ -47,7 +47,7 @@ Nailoong Tech Unit · 第 48 隊 · 賽道二 AI for Trust & Safety
 |---|---|
 | 案例 | 19 個合成情境：C01–C13（`scripts/gen-cases.py` 產生，依 165 官方手法排行分組；C13 為視訊／Deepfake 新興風險）與 S01–S06。A/B 移到 `test/fixtures/cases/`，只在自動測試載入 |
 | 學員與主管 | 學員姓名登入、我的成績；四位主管各自 PIN、分班、認領與指派；學員成果、成效估算（前後比較、95% CI）、班級週報、CSV 匯出；可載入並排除的示範學員 |
-| 演練體驗 | 國語／English／台語字幕、朗讀與語音輸入、卡住時的具體提示、結算儀表圖表、每日新型手法收錄 |
+| 演練體驗 | 國語／English／台語字幕、朗讀與語音輸入、卡住時的具體提示、結算儀表圖表、近期新型手法收錄 |
 | AI 接法 | 全部改走 Anthropic API key：語意辨識、客戶台詞、翻譯、五維評量與教材草稿。沒設金鑰或 `FORCE_MOCK=1` 時為規則模擬。Bedrock 程式保留但不再是預設。`npm run check:live` 上台前自檢 |
 | 自動測試 | 本機 Node 22 重跑 `npm test` 全數通過（acceptance 54、bedrock 21、learners 9、translate 18、supervisors 13、effect 13、report 13 等，learning.test.js 4 項，新增 anthropic.test.js 2 項）。另以 Chrome 與假 Anthropic 伺服器實際操作：頁首、對話標籤、AI 評量皆正確，無主控台錯誤。離線啟動選案頁列出 19 案 |
 

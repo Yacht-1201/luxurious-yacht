@@ -1,5 +1,5 @@
 'use strict';
-// 官方排行、每日新型手法收錄、歷史統計 API 驗收（規則模擬模式，不連網）。
+// 官方排行、近期新型手法收錄、歷史統計 API 驗收（規則模擬模式，不連網）。
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const os = require('node:os');
@@ -16,7 +16,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
   const call = async (m, p, b) => { const r = await fetch(`http://localhost:${PORT}/api${p}`, { method: m, headers: b ? { 'content-type': 'application/json' } : undefined, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json() }; };
   const goodItem = (n) => ({ title: `測試手法 ${n}`, summary: `匿名摘要：民眾接到自稱客服的來電，被要求操作自動提款機，這是第 ${n} 則測試情境。`, sourceUrl: 'https://165.npa.gov.tw/#/article/news/1', date: '2026-12-03', type: '測試' });
 
-  console.log('官方排行與每日新型手法');
+  console.log('官方排行與近期新型手法');
   await test('threat-intel：兩個統計期間、各五名，來源與分組齊全', async () => {
     const r = await call('GET', '/threat-intel');
     assert.equal(r.s, 200);
@@ -50,7 +50,9 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
     assert.equal((await call('POST', '/threat-feed', { ...goodItem(11), sourceUrl: 'https://cna.com.tw.evil.com/a' })).s, 400);
   });
   await test('收錄成功後出現在 feed 最前面，重複摘要回 409', async () => {
-    const r = await call('POST', '/threat-feed', goodItem(2));
+    // 日期用伺服器的「今天」：同一天內以收錄先後排序，新收錄的排最前面（不寫死日期，避免新增種子資料後失效）
+    const today = (await call('GET', '/threat-intel')).j.today;
+    const r = await call('POST', '/threat-feed', { ...goodItem(2), date: today });
     assert.equal(r.s, 201, JSON.stringify(r.j));
     assert.equal(r.j.draft, null);
     const v = await call('GET', '/threat-intel');

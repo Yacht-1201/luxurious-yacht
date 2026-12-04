@@ -428,10 +428,10 @@
 
     const shown = intel.feed.slice(0, 6);
     const rest = intel.feed.slice(6);
-    return h('section', { class: 'section feed-panel', 'aria-label': '每日新型手法' },
+    return h('section', { class: 'section feed-panel', 'aria-label': '近期新型手法' },
       h('div', { class: 'panel-head' },
-        h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
-        h('span', { class: 'muted small' }, `更新日 ${intel.feed[0]?.date || intel.today}`)),
+        h('h2', null, '近期新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
+        h('span', { class: 'muted small' }, `最近收錄 ${intel.feed[0]?.date || intel.today}`)),
       h('p', { class: 'muted small', style: 'margin:-6px 0 12px' }, canEdit ? '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體；新聞只當線索，請自己改寫成匿名摘要並對照官方。每一則都要經你覆核發布，才會變成可演練的案例。' : '來源限官方（165 儀錶板、.gov.tw）或主要新聞媒體。點「怎麼防範」可以看這類手法怎麼運作、誰容易上當、怎麼預防與萬一遇到怎麼辦。新手法要經主管覆核發布，才會變成可演練的案例。'),
       h('div', { class: 'feed-grid' }, shown.map(itemEl)),
       rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(itemEl))) : null,
@@ -537,11 +537,11 @@
           h('div', null, h('b', null, '請警方協助'), '發現具體的詐騙跡象，報請警方協助，並寫下原因。'))),
       h('div', { class: 'exercise-head' }, h('h2', null, '選擇練習模式')),
       h('div', { class: 'mode-grid' }, caseMode, randomMode),
-      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '想看最新的詐騙統計與每日新型手法？到 ', h('a', { href: '#/intel' }, '防詐情報'), '。'),
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, '想看最新的詐騙統計與近期新型手法？到 ', h('a', { href: '#/intel' }, '防詐情報'), '。'),
       h('p', { class: 'muted small', style: 'margin-top:18px' }, '本系統所有人物、單據與情境均為虛構，僅供防詐教育訓練。')));
   }
 
-  // ───────── 民眾版防詐情報：只有每日新型手法；點進去看怎麼防範 ─────────
+  // ───────── 民眾版防詐情報：只有近期新型手法；點進去看怎麼防範 ─────────
   const bullets = (list, cls = 'pub-tips') => h('ul', { class: cls }, list.map((t) => h('li', null, t)));
   const steps = (list) => h('ol', { class: 'guide-steps' }, list.map((t) => h('li', null, t)));
 
@@ -604,12 +604,12 @@
     put(h('div', { class: 'page pub-intel' },
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Daily Scam Alerts'),
-        h('h1', null, '防詐情報：每日新型手法'),
+        h('h1', null, '防詐情報：近期新型手法'),
         h('p', null, '最近流行的詐騙手法。點進去可以看這類手法怎麼運作、哪些人容易上當、怎麼預防，萬一不幸遇到又該怎麼辦。')),
-      h('section', { class: 'section feed-panel', 'aria-label': '每日新型手法' },
+      h('section', { class: 'section feed-panel', 'aria-label': '近期新型手法' },
         h('div', { class: 'panel-head' },
-          h('h2', null, '每日新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
-          h('span', { class: 'muted small' }, `更新日 ${intel.feed[0]?.date || intel.today}`)),
+          h('h2', null, '近期新型手法', h('span', { class: 'count' }, todayCount ? `今日新增 ${todayCount}` : `共 ${intel.feed.length} 則`)),
+          h('span', { class: 'muted small' }, `最近收錄 ${intel.feed[0]?.date || intel.today}`)),
         h('div', { class: 'feed-grid' }, shown.map(card)),
         rest.length ? h('details', { class: 'feed-more' }, h('summary', null, `更早的 ${rest.length} 則`), h('div', { class: 'feed-grid' }, rest.map(card))) : null),
       h('div', { class: 'card pub-hotline' }, h('strong', null, '遇到可疑訊息或電話，先撥 165 反詐騙諮詢專線（24 小時）。'), h('span', { class: 'muted small' }, ' 不確定時先掛電話，自己查證。')),
@@ -654,7 +654,7 @@
       h('p', { class: 'muted small' }, '以上是教育用的整理，不是法律意見。實際處理請以 165、警察機關與你的銀行的指示為準。')));
   }
 
-  // 防詐情報：官方統計、每日新型手法，以及依官方排行分組的手法分類（每類可直接練習）。
+  // 防詐情報：官方統計、近期新型手法，以及依官方排行分組的手法分類（每類可直接練習）。
   async function renderIntel(seq, itemId) {
     if (itemId) { await renderIntelDetail(seq, itemId); return; }
     if (role() === 'public') { await renderPublicIntel(seq); return; }
@@ -677,7 +677,7 @@
       h('section', { class: 'workspace-title work-home' },
         h('div', { class: 'eyebrow' }, 'Threat Intelligence'),
         h('h1', null, '防詐情報'),
-        h('p', null, '官方受害統計與每日新型手法。先看詐騙集團最近在做什麼，再回到「情境演練」練習怎麼問。')),
+        h('p', null, '官方受害統計與近期新型手法。先看詐騙集團最近在做什麼，再回到「情境演練」練習怎麼問。')),
       intel ? h('div', { class: 'intel-kpis' },
         h('span', { class: 'chip kind' }, `統計收錄日 ${(intel.stats && intel.stats.source.retrievedAt) || intel.source.retrievedAt}`),
         h('span', { class: 'chip key' }, todayCount ? `今日新增 ${todayCount} 則` : `共 ${intel.feed.length} 則新型手法`),
@@ -876,13 +876,38 @@
         h('h2', { class: 'pub-ask pub-reveal', style: waitStyle }, st.ask), h('div', { class: 'pub-opts pub-reveal', style: waitStyle }, opts), fb, h('div', { class: 'work-actions' }, next,
           h('a', { class: 'btn ghost dark', href: '#/public' }, '離開')));
     }
+    // 被騙危險指數：依這次每一步的選擇估算（選「很好」不扣、「還可以更小心」扣一半、「有風險」全扣），0＝警覺心很高、100＝每一步都有風險。
+    // 只是教育用的估算，不代表真的會被騙，也不是正式評量。
+    const DANGER_LEVELS = [
+      { max: 20, name: '低', cls: 'lv1', say: '多數關鍵時刻你都停得下來，繼續保持。' },
+      { max: 50, name: '中等', cls: 'lv2', say: '有些地方做得不錯，也有幾步可以更小心。' },
+      { max: 75, name: '偏高', cls: 'lv3', say: '好幾個關鍵時刻容易被帶著走，下面的警訊值得多看幾遍。' },
+      { max: 100, name: '高', cls: 'lv4', say: '這種手法很會讓人一步步陷進去，不是你不夠聰明，看看下面的警訊就好。' },
+    ];
+    const dangerOf = (sc_, mx) => Math.round((1 - sc_ / mx) * 100);
+    function dangerCard() {
+      const danger = dangerOf(score, max);
+      const lv = DANGER_LEVELS.find((l) => danger <= l.max);
+      const tally = { good: 0, ok: 0, bad: 0 };
+      sc.steps.forEach((st, k) => { const o = st.options[picks[k]]; if (o) tally[o.verdict] += 1; });
+      // 漸層長條由左往右「揭開」：右側的白色遮罩從 100% 縮到 (100 − 指數)%
+      const fill = h('i', { style: `width:${reduceMotion ? 100 - danger : 100}%` });
+      if (!reduceMotion) requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${100 - danger}%`; }));
+      return h('div', { class: `pub-danger ${lv.cls}`, id: 'pub-danger', 'data-danger': String(danger) },
+        h('div', { class: 'pd-top' },
+          h('span', { class: 'pd-cap' }, '被騙危險指數'),
+          h('span', { class: 'pd-lv' }, `${lv.name}風險`)),
+        h('div', { class: 'pd-num' }, h('b', null, String(danger)), h('small', null, ' / 100')),
+        h('div', { class: 'pd-bar', role: 'img', 'aria-label': `被騙危險指數 ${danger}，${lv.name}風險` }, fill, h('span', { class: 'pd-tick', style: `left:${danger}%` })),
+        h('div', { class: 'pd-scale' }, h('span', null, '0 警覺心高'), h('span', null, '100 步步中計')),
+        h('p', { class: 'pd-say' }, lv.say),
+        h('p', { class: 'pd-tally muted small' }, `你的選擇：很好 ${tally.good} 步、還可以更小心 ${tally.ok} 步、有風險 ${tally.bad} 步（共 ${sc.steps.length} 步）。指數 = 把「有風險」算 1、「還可以更小心」算 0.5，除以總步數。`));
+    }
     function endScreen() {
       clear(root);
-      const pct = score / max;
-      const verdict = pct >= 0.8 ? '警覺心很高，很多關鍵時刻你都停得下來。' : pct >= 0.5 ? '有些地方做得不錯，也有幾個地方可以更小心。' : '這種手法很容易讓人一步步陷進去，不是你不夠聰明，看看下面的警訊就好。';
       root.append(head(h('p', { class: 'muted' }, '體驗結束')),
-        h('div', { class: 'card pub-result' }, h('div', { class: 'pub-score' }, `${score} / ${max}`), h('p', null, verdict),
-          h('p', { class: 'muted small' }, '這只是教育用的互動體驗，不是正式評量。')),
+        h('div', { class: 'card pub-result' }, dangerCard(), h('div', { class: 'pub-score' }, `${score} / ${max}`, h('small', { class: 'muted' }, ' 分（很好 2、還可以更小心 1、有風險 0，逐步加總）')),
+          h('p', { class: 'muted small' }, '這只是教育用的互動體驗，指數是依你這次的選擇估算，不代表你真的會被騙，也不是正式評量。')),
         h('section', { class: 'section' }, h('h2', null, '這種手法的警訊'), tipList(sc.redFlags)),
         h('section', { class: 'section' }, h('h2', null, '怎麼預防'), tipList(sc.tips)),
         h('div', { class: 'card pub-hotline' }, h('strong', null, `遇到可疑狀況，撥打 ${data.hotline}。`), h('span', { class: 'muted small' }, ' 不確定時先掛電話，自己查證。')),

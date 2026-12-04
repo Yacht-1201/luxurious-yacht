@@ -39,13 +39,14 @@ try:
         check("導覽列標示目前所在頁", page.locator(".work-nav a[aria-current=page]").inner_text() == "民眾體驗")
         page.click(".work-nav a[href='#/intel']"); page.wait_for_selector(".pub-intel .feed-item")
         check("民眾也能看防詐情報", page.locator(".work-nav a[aria-current=page]").inner_text() == "防詐情報")
-        check("民眾版防詐情報：只有每日新型手法（沒有官方統計、手法分類、收錄表單、轉草稿）",
+        check("民眾版防詐情報：只有近期新型手法（沒有官方統計、手法分類、收錄表單、轉草稿）",
               page.locator(".feed-item").count() >= 8 and page.locator(".rank-panel, .stats-panel, .intel-group, .feed-add").count() == 0 and "轉成演練草稿" not in page.inner_text("#app"))
         hc = page.inner_text("#help-channels")
         check("民眾版防詐情報：求助與通報管道（165、110、1925、1950、1957、LINE、郵局、法扶、防騙網）",
               page.locator("#help-channels .help-group").count() == 4 and all(k in hc for k in ["110 報警", "165 全民防騙網", "@tw165", "contact.line.me", "1950", "0800-700-365", "1925", "1957", "412-8518"]))
         check("求助管道：提醒假 165（不要掛電話直接按 165 就是詐騙）", "不要掛電話" in page.inner_text(".help-warn") and "詐騙" in page.inner_text(".help-warn"))
         check("求助管道：電話可點擊撥號、網址另開分頁", page.locator("#help-channels a[href='tel:110']").count() == 1 and page.locator("#help-channels a[href='https://165.npa.gov.tw'][target=_blank]").count() == 1)
+        page.locator(".feed-more summary").click()  # 首批只顯示 6 則，較舊的收在「更早的 N 則」裡
         page.locator("[data-detail='F-seed-3']").click(); page.wait_for_selector("#guide-key")
         txt = page.inner_text("#app")
         check("詳情頁：一句話重點、運作方式、警訊、容易上當的對象、預防", all(k in txt for k in ["一句話重點", "這種手法是怎麼運作的", "常見警訊", "哪些人比較容易上當", "怎麼預防"]))
@@ -86,6 +87,7 @@ try:
             page.click("#pub-next")
         page.wait_for_selector(".pub-result")
         check("結束頁：分數（1 次錯、其餘最佳）、警訊、預防、165", "6 / 8" in page.inner_text(".pub-result") and "警訊" in page.inner_text("body") and "怎麼預防" in page.inner_text("body") and "165" in page.inner_text(".pub-hotline"))
+        check("結束頁：被騙危險指數 25（錯 1 步、其餘最佳＝2÷8）、中等風險、有長條與文字說明", page.get_attribute("#pub-danger", "data-danger") == "25" and "中等風險" in page.inner_text("#pub-danger") and page.locator("#pub-danger .pd-bar").get_attribute("aria-label").startswith("被騙危險指數 25"))
         page.screenshot(path=f"{SHOTS}/3-story-end.png")
         page.click("#pub-again"); page.wait_for_selector(".pub-opt")
         check("可以再玩一次", "第 1 / 4 步" in page.inner_text("body"))
