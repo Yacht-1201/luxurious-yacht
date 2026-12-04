@@ -493,7 +493,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .learner-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
 .learner-form { background: var(--paper); border: 2px solid var(--accent); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
 .learner-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.learner-row input { flex: 1 1 160px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.learner-row input, .learner-row select { flex: 1 1 160px; font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .kpi-row.six { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
 .kpi.chg.up strong { color: #7fe0a8; }
 .kpi.chg.down strong { color: #ffb4a8; }

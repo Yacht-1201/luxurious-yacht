@@ -1,6 +1,6 @@
 [
-  { "id": "s1", "name": "大遊艇", "admin": true },
-  { "id": "s2", "name": "黃以甯" },
-  { "id": "s3", "name": "劉書翔" },
-  { "id": "s4", "name": "賴伯恩" }
+  { "id": "s1", "name": "大遊艇", "group": "D", "admin": true },
+  { "id": "s2", "name": "黃以寗", "group": "A" },
+  { "id": "s3", "name": "劉書翔", "group": "B" },
+  { "id": "s4", "name": "賴伯恩", "group": "C" }
 ]

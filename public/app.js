@@ -439,6 +439,18 @@
   }
 
   const getLearner = () => { try { return JSON.parse(localStorage.getItem('drill.learner') || 'null'); } catch { return null; } };
+  // 組別下拉：A–D 對應各主管的班（名單來自公開的 /api/supervisors），另有「其他」＝未分班，之後主管可認領
+  function groupSelect(id) {
+    const other = h('option', { value: '其他' }, '其他（未分班）');
+    const sel = h('select', { id, required: true, 'aria-label': '組別' },
+      h('option', { value: '', disabled: true, selected: true }, '選擇組別'), other);
+    api('/supervisors').then((r) => {
+      const opts = r.supervisors.filter((x) => x.group).sort((a, b) => a.group.localeCompare(b.group))
+        .map((x) => h('option', { value: x.group }, `${x.group} 組（${x.name}的班）`));
+      sel.insertBefore(h('optgroup', { label: '主管的班' }, opts), other);
+    }).catch(() => {});
+    return sel;
+  }
   function learnerCard() {
     const l = getLearner();
     if (l) {
@@ -448,10 +460,8 @@
           h('button', { class: 'btn small ghost dark', type: 'button', onclick: () => { localStorage.removeItem('drill.learner'); localStorage.removeItem(LS_KEY); route(); } }, '切換學員')));
     }
     const name = h('input', { id: 'learner-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-    const group = h('input', { maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
-    // 組別填主管的名字（可加「班」）會自動加入那位主管的班；名單來自公開的 /api/supervisors
-    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' });
-    api('/supervisors').then((r) => { classHint.textContent = `想加入某位主管的班？組別填「${r.supervisors.map((x) => `${x.name}班`).join('」「')}」就會自動分班；不填也可以，之後主管能認領你。`; }).catch(() => { classHint.remove(); });
+    const group = groupSelect('learner-group');
+    const classHint = h('p', { class: 'muted small class-hint', style: 'margin:0 0 8px' }, '組別選你所屬主管的班（A–D），就會自動分班；不在這些班就選「其他」，之後主管能認領你。');
     const form = h('form', { class: 'learner-form' },
       h('strong', null, '先告訴我你是誰'),
       h('p', { class: 'muted small', style: 'margin:2px 0 8px' }, '成績會記在你的名下，主管可以看到每位學員的練習成果。資料只存在這台電腦，沒有密碼。'),
@@ -745,13 +755,13 @@
     const done = (to) => { close(); refreshChrome(); go(to); if (location.hash === to) route(); };
     async function learnerPane() {
       const name = h('input', { id: 'login-name', maxlength: 20, required: true, placeholder: '你的姓名', 'aria-label': '姓名' });
-      const group = h('input', { id: 'login-group', maxlength: 20, placeholder: '組別／班級（選填）', 'aria-label': '組別' });
+      const group = groupSelect('login-group');
       const err = h('p', { class: 'sup-err', role: 'alert' });
       const hint = h('p', { class: 'muted small', style: 'margin:0' }, '成績會記在你的名下，主管看得到每位學員的練習成果。沒有密碼，資料只存在這台電腦。');
       const form = h('form', { class: 'login-form', 'aria-label': '學員登入' }, hint,
         h('label', null, '姓名 ', name), h('label', null, '組別 ', group), err,
         h('div', { class: 'sup-actions' }, h('button', { class: 'btn', type: 'submit' }, '以學員身分登入'), h('button', { class: 'btn ghost dark', type: 'button', onclick: close }, '取消')));
-      api('/supervisors').then((x) => { hint.textContent += ` 想加入某位主管的班？組別填「${x.supervisors.map((m) => `${m.name}班`).join('」「')}」就會自動分班。`; }).catch(() => {});
+      hint.textContent += ' 組別選你所屬主管的班（A–D）就會自動分班；不在這些班就選「其他」。';
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
