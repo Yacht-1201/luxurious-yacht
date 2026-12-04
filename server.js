@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 
 const store = require('./lib/store');
+const { growth } = require('./lib/growth');
 const engine = require('./lib/engine');
 const llm = require('./lib/llm');
 const coach = require('./lib/coach');
@@ -34,7 +35,7 @@ const TUNNEL_SUFFIX = (process.env.ALLOW_TUNNEL_HOST || '').trim().toLowerCase()
 const PORT = Number(process.env.PORT) || 3000;
 // 主管 PIN（選用）：設定後，主管功能（組織能力、教材覆核、學員成果、收錄新手法、清除資料）都需要 PIN。
 // 對外開放（隧道網址）給學員試用時務必設定，例如 SUPERVISOR_PINS=大遊艇:<PIN1>,黃以寗:<PIN2>,劉書翔:<PIN3>,賴伯恩:<PIN4> npm start。
-const SUPERVISOR_ROUTES = new Set(['analytics', 'history', 'team', 'research', 'drafts', 'tasks', 'reset-demo', 'threat-feed', 'demo-data', 'supervisor', 'effect', 'export', 'report']);
+const SUPERVISOR_ROUTES = new Set(['analytics', 'history', 'team', 'research', 'drafts', 'tasks', 'reset-demo', 'threat-feed', 'demo-data', 'supervisor', 'effect', 'export', 'report', 'growth']);
 // 輸入錯誤 PIN 的限流「依來源分開算」：一個人亂猜只會鎖到他自己，不會讓正確的主管也登不進去（否則任何同學都能癱瘓主管登入）。
 // 來源以 Cloudflare 隧道帶來的 cf-connecting-ip 為準（外部無法偽造），沒有就用連線位址。
 const pinFails = new Map(); // 來源 → { n, until }
@@ -157,6 +158,7 @@ async function api(req, res, url) {
   }
   // 成效估算與 CSV 匯出：scope（mine／unclaimed／all）與 demo（exclude＝不含示範學員）
   const demoParam = url.searchParams.get('demo') === 'exclude' ? 'exclude' : 'include';
+  if (parts[0] === 'growth' && method === 'GET' && parts.length === 1) return send(res, 200, growth(req.supervisor, url.searchParams.get('scope') || 'all', demoParam));
   if (parts[0] === 'effect' && method === 'GET' && parts.length === 1) return send(res, 200, effect(req.supervisor, url.searchParams.get('scope') || 'all', demoParam));
   if (parts[0] === 'report' && method === 'GET' && parts.length === 1) return send(res, 200, classReport(req.supervisor, url.searchParams.get('scope') || 'all', demoParam, Number(url.searchParams.get('days') ?? 7)));
   if (parts[0] === 'export' && method === 'GET' && parts.length === 2) {
@@ -309,12 +311,25 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, HOST, () => {
-    const st = llm.status();
-    console.log(`銀行臨櫃防詐演練已啟動：${PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}` : `http://localhost:${PORT}`}`);
-    for (const msg of supervisors.startupNotes()) console.warn(msg);
-    console.log(`目前模式：${st.label}`);
-  });
+  (async () => {
+    // 有設定 Supabase 時，先把雲端存檔讀回來再開放連線
+    const loaded = await store.init();
+    server.listen(PORT, HOST, () => {
+      const st = llm.status();
+      console.log(`銀行臨櫃防詐演練已啟動：${PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}` : `http://localhost:${PORT}`}`);
+      for (const msg of supervisors.startupNotes()) console.warn(msg);
+      console.log(`目前模式：${st.label}`);
+      if (!loaded.remote) console.log('資料儲存：本機檔案（沒有設定 SUPABASE_URL／SUPABASE_SERVICE_ROLE_KEY；在 Render 重新部署或休眠時會清空）');
+      else if (loaded.error) console.warn(`[警告] 資料儲存：讀不到 Supabase（${loaded.error}），這次不會上傳，以免蓋掉雲端存檔。請檢查網址與金鑰後重新部署。`);
+      else console.log(`資料儲存：Supabase（${loaded.loaded ? '已讀回' : '雲端尚無存檔，新建'}：${loaded.sessions} 筆演練、${loaded.learners} 位學員）`);
+    });
+    const shutdown = async (sig) => {
+      try { await Promise.race([store.flush(), new Promise((r) => setTimeout(r, 8000))]); } catch { /* 盡力而為 */ }
+      process.exit(sig === 'SIGINT' ? 130 : 0);
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
+  })();
 }
 
 module.exports = server;
