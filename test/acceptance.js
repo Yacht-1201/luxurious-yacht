@@ -394,6 +394,23 @@ const lastTurn = (s) => s.turns[s.turns.length - 1];
       const vague = patienceScoreOf({ turns: turns(4, { vague: true }) }, 'fit');
       assert.ok(vague.bonus < patienceScoreOf({ turns: turns(4) }, 'fit').bonus, '問得模糊耐心掉更快，分數更低');
     });
+    await test('民眾體驗劇情：每位說話的角色都有 actors 設定與存在的圖案，場景名稱都有定義', async () => {
+      const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'public-scenarios.json'), 'utf8'));
+      const hadWindow = 'window' in global; global.window = global.window || {};
+      delete require.cache[require.resolve('../public/pubstage.js')];
+      require('../public/pubstage.js');
+      const { AVATARS, SETTINGS } = global.window.PubStage;
+      if (!hadWindow) delete global.window;
+      for (const sc of data.scenarios) {
+        assert.ok(SETTINGS[sc.setting], `${sc.id} 的場景 ${sc.setting} 沒定義`);
+        for (const [who, a] of Object.entries(sc.actors || {})) assert.ok(AVATARS.includes(a.avatar), `${sc.id}／${who} 的圖案 ${a.avatar} 不存在`);
+        for (const st of sc.steps) {
+          if (st.setting) assert.ok(SETTINGS[st.setting], `${sc.id} 步驟場景 ${st.setting} 沒定義`);
+          for (const m of st.scene) if (m.who !== '情境') assert.ok(sc.actors && sc.actors[m.who], `${sc.id}：「${m.who}」沒有角色設定`);
+        }
+      }
+      assert.ok(data.scenarios.find((s) => s.id === 'invest-group').steps[0].scene.some((m) => m.who === '老師'), '投資群組第一步有老師的台詞');
+    });
     await test('人流：叫號每 30 秒走一號、排隊每 45 秒多 1 位（上限 8），結案後停住', async () => {
       const engine = require('../lib/engine');
       const { FLOW, flowAt, pressureOf } = engine;

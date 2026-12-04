@@ -868,9 +868,12 @@
         fb.hidden = false; fb.className = `pub-fb ${cls}`; fb.replaceChildren(h('strong', null, label), h('p', null, o.feedback));
         next.hidden = false; next.focus();
       } }, o.text));
+      // 動畫舞台（pubstage.js）：角色依序說話；題目與選項等台詞演完才淡入（選項本來就在畫面結構裡，不會卡住）
+      const stage = window.PubStage ? window.PubStage.build({ setting: st.setting || sc.setting, actors: sc.actors, scene: st.scene }) : null;
+      const waitStyle = `--ps-wait:${stage ? stage.wait.toFixed(2) : 0}s`;
       root.append(head(h('p', { class: 'muted' }, `第 ${i + 1} / ${sc.steps.length} 步`)),
-        h('div', { class: 'pub-scene card' }, st.scene.map((m) => h('div', { class: `pub-msg ${m.who === '情境' ? 'narr' : 'them'}` }, m.who === '情境' ? null : h('b', null, `${m.who}：`), m.text))),
-        h('h2', { class: 'pub-ask' }, st.ask), h('div', { class: 'pub-opts' }, opts), fb, h('div', { class: 'work-actions' }, next,
+        stage ? stage.el : h('div', { class: 'pub-scene card' }, st.scene.map((m) => h('div', { class: `pub-msg ${m.who === '情境' ? 'narr' : 'them'}` }, m.who === '情境' ? null : h('b', null, `${m.who}：`), m.text))),
+        h('h2', { class: 'pub-ask pub-reveal', style: waitStyle }, st.ask), h('div', { class: 'pub-opts pub-reveal', style: waitStyle }, opts), fb, h('div', { class: 'work-actions' }, next,
           h('a', { class: 'btn ghost dark', href: '#/public' }, '離開')));
     }
     function endScreen() {

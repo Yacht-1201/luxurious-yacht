@@ -781,3 +781,50 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .aftermath-end { margin: 6px 0 0; font-size: 18px; font-weight: 700; line-height: 1.6; }
 .reveal-in .aftermath-steps li, .reveal-in .aftermath-end { opacity: 0; animation: rise .6s ease forwards; animation-delay: calc(.5s + var(--d) * .9s); }
 @media (prefers-reduced-motion: reduce) { .reveal-in .aftermath-steps li, .reveal-in .aftermath-end { opacity: 1; animation: none; } }
+
+/* ───────── 民眾體驗：情境劇情的動畫舞台（pubstage.js） ───────── */
+.pstage { border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); margin: 14px 0 18px; --ps-ink: #14262f; --ps-sub: #4a5d6a; --ps-line: #8fa6b6; --ps-bar: #235a7d; --ps-bg1: #e3edf3; --ps-bg2: #cfdde7; }
+.pstage .ps-bar { display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 14px; font-weight: 750; color: #fff; background: var(--ps-bar); }
+.pstage .ps-body { display: grid; gap: 14px; padding: 16px 18px 12px; background: linear-gradient(180deg, var(--ps-bg1), var(--ps-bg2)); }
+.pstage .ps-narr { background: rgba(255, 255, 255, .82); border-radius: 12px; padding: 11px 15px; color: #4a4638; line-height: 1.7; animation: ps-fade .5s ease both; }
+.pstage .ps-narr p { margin: 0; }
+.pstage .ps-narr p + p { margin-top: 6px; }
+.pstage .ps-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: end; }
+.pstage .ps-who { text-align: center; animation: ps-enter .45s ease var(--d, 0s) both; }
+.pstage .ps-fig svg { width: 104px; height: auto; overflow: visible; display: block; margin: 0 auto; }
+.pstage .ps-fig { animation: ps-talk 1.3s ease-in-out var(--say, 0s) 1; transform-origin: 50% 100%; }
+.pstage .ps-float { animation: ps-float 2.4s ease-in-out infinite; }
+.pstage .ps-plate b { display: block; font-size: 14px; color: var(--ps-ink); }
+.pstage .ps-plate span { display: block; font-size: 12px; line-height: 1.35; color: var(--ps-sub); margin-top: 1px; }
+.pstage .ps-say { position: relative; margin-bottom: 44px; }
+.pstage .ps-bubble { position: relative; background: #fff; border: 2px solid var(--ps-line); border-radius: 18px; padding: 13px 18px; font-size: 1.04rem; line-height: 1.7; color: #14262f; animation: ps-pop .38s cubic-bezier(.2, 1.4, .4, 1) var(--say, 0s) both; transform-origin: 0 70%; }
+.pstage .ps-bubble::before { content: ""; position: absolute; left: -10px; bottom: 18px; width: 16px; height: 16px; background: #fff; border-left: 2px solid var(--ps-line); border-bottom: 2px solid var(--ps-line); transform: rotate(45deg); }
+.pstage .ps-typing { position: absolute; left: 0; top: 4px; display: inline-flex; gap: 5px; align-items: center; background: #fff; border: 2px solid var(--ps-line); border-radius: 16px; padding: 11px 15px; opacity: 0; animation: ps-typing .8s ease var(--d, 0s) 1 both; }
+.pstage .ps-typing i { width: 7px; height: 7px; border-radius: 50%; background: #6b7f8d; animation: dotfade 1s infinite; }
+.pstage .ps-typing i:nth-child(2) { animation-delay: .2s; }
+.pstage .ps-typing i:nth-child(3) { animation-delay: .4s; }
+.pstage.set-line { --ps-bar: #2f9a6a; --ps-bg1: #e4f3ea; --ps-bg2: #d3ead9; --ps-line: #6fbf92; --ps-sub: #2f6b4d; }
+.pstage.set-call { --ps-bar: #16324a; --ps-bg1: #243f59; --ps-bg2: #16283a; --ps-line: #7fa6c6; --ps-ink: #fff; --ps-sub: #b7cbdc; }
+.pstage.set-call .ps-bar-ico { animation: ps-ring 1.2s ease-in-out infinite; display: inline-block; }
+.pstage.set-dating { --ps-bar: #d5527a; --ps-bg1: #fbe6ee; --ps-bg2: #f4d3df; --ps-line: #e59ab3; --ps-sub: #8b3a55; }
+.pstage.set-friend { --ps-bar: #b8741a; --ps-bg1: #fbf0dc; --ps-bg2: #f3e2c2; --ps-line: #d9b26a; }
+.pstage.set-story { --ps-bar: #4a5d6a; }
+.pstage .ps-fig { background: radial-gradient(ellipse at 50% 62%, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 68%); border-radius: 50%; }
+.pstage.set-call .ps-fig { background: radial-gradient(ellipse at 50% 62%, rgba(150, 190, 225, .42), rgba(150, 190, 225, 0) 68%); }
+.pstage.set-call .ps-narr { background: rgba(255, 255, 255, .1); color: #dbe8f2; border: 1px solid rgba(255, 255, 255, .16); }
+.pstage:not(:has(.ps-row)) .ps-body { padding-block: 22px; }
+.pstage:not(:has(.ps-row)) .ps-narr { font-size: 1.05rem; }
+.pub-reveal { animation: ps-fade .5s ease var(--ps-wait, 0s) both; }
+@keyframes ps-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ps-enter { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes ps-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes ps-typing { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ps-talk { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(-1.5deg); } 55% { transform: translateY(-2px) rotate(1.2deg); } 80% { transform: translateY(-4px); } }
+@keyframes ps-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes ps-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 80% { transform: rotate(6deg); } }
+@media (max-width: 560px) {
+  .pstage .ps-row { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+  .pstage .ps-fig svg { width: 72px; }
+  .pstage .ps-body { padding: 12px 12px 8px; }
+  .pstage .ps-say { margin-bottom: 36px; }
+}

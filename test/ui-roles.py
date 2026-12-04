@@ -65,6 +65,12 @@ try:
 
         print("\n[民眾：受騙對象劇情]")
         page.click("#pub-story-card .pub-item[data-id='invest-group']"); page.wait_for_selector(".pub-opt")
+        check("劇情畫面是動畫舞台：LINE 群組場景、老師與助理兩位角色各有圖案與「自稱」說明、兩個對話框",
+              page.locator(".pstage.set-line").count() == 1 and page.locator(".ps-row").count() == 2 and page.locator(".ps-fig svg").count() == 2
+              and "自稱：知名投資社團老師" in page.inner_text(".pstage") and "我最近找到一個很棒的投資機會" in page.inner_text(".ps-bubble"))
+        check("輸入中的「…」小圓點、對話框依序出現（有各自的延遲），題目與選項等台詞演完才淡入",
+              page.locator(".ps-typing").count() == 2 and page.evaluate("() => { const r = [...document.querySelectorAll('.ps-row')].map((x) => parseFloat(x.style.getPropertyValue('--say'))); return r[0] > 0 && r[1] > r[0]; }")
+              and float(page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('.pub-opts')).animationDelay)")) > 2)
         for step in range(4):
             opts = page.locator(".pub-opt")
             good = [i for i in range(opts.count()) if opts.nth(i).get_attribute("data-verdict") == "good"][0]
@@ -74,6 +80,8 @@ try:
                 check("選了有風險的選項：立刻顯示原因", "有風險" in page.inner_text(".pub-fb") and page.locator(".pub-opt:disabled").count() == 3)
                 page.screenshot(path=f"{SHOTS}/2-story-feedback.png")
             else:
+                if step == 3:
+                    check("只有情境說明的步驟（銀行櫃檯）：用對應的場景、沒有角色", page.locator(".pstage.set-bank").count() == 1 and page.locator(".ps-row").count() == 0 and "銀行櫃檯" in page.inner_text(".ps-bar"))
                 opts.nth(good).click()
             page.click("#pub-next")
         page.wait_for_selector(".pub-result")
